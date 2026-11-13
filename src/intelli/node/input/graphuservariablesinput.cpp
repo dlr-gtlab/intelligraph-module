@@ -62,7 +62,8 @@ NodeDataPtr variantToNodeData(QVariant value)
 } // namespace
 
 GraphUserVariablesInputNode::GraphUserVariablesInputNode() :
-    DynamicNode("User Constants", NoUserDynamicOutput)
+    DynamicNode("User Constants",
+                NoUserManagedInputAndOutput | NoUserEditableInputAndOutput)
 {
     setNodeEvalMode(NodeEvalMode::Blocking);
 }
