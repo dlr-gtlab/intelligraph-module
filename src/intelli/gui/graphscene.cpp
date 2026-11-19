@@ -444,10 +444,34 @@ pasteFrom(GraphScene& scene, Graph& dummy)
         object->setSelected(true);
     });
     Q_UNUSED(scope);
+
     auto cmd = gtApp->makeCommand(&scene.graph(), tr("Paste objects"));
     Q_UNUSED(cmd);
 
-    return utils::moveObjectsToGraph(dummy, scene.graph());
+    if (!utils::moveObjectsToGraph(dummy, scene.graph())) return false;
+
+    updateAppSelection(scene);
+    return false;
+}
+
+static void
+updateAppSelection(GraphScene& scene)
+{
+    // update app's selection
+    auto const selection = findSelectedItems<InteractableGraphicsObject*>(scene);
+
+    if (selection.size() == 1)
+    {
+        auto node = graphics_cast<NodeGraphicsObject*>(selection.front());
+        if (node)
+        {
+            Node* n = &node->node();
+            QTimer::singleShot(0, n, [n](){
+                emit gtApp->objectSelected(n);
+                emit gtApp->selectionByUuidRequested(n->uuid());
+            });
+        }
+    }
 }
 
 /// Helper opject to encompass all data necessary for cutting objects seamlessly.
@@ -927,6 +951,7 @@ GraphScene::selectAll()
     {
         object->setSelected(true);
     }
+    Impl::updateAppSelection(*this);
 }
 
 void
@@ -1054,6 +1079,7 @@ GraphScene::onObjectContextMenu(InteractableGraphicsObject* object)
 
     if (!object->isSelected()) clearSelection();
     object->setSelected(true);
+    Impl::updateAppSelection(*this);
 
     auto selected = Impl::findSelectedItems<InteractableGraphicsObject*>(*this);
     assert(!selected.empty());
@@ -1175,10 +1201,18 @@ GraphScene::groupSelection()
         gtApp->undoStack()->undo();
     });
 
+    // perform expansion
+    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
+                                      this, [](InteractableGraphicsObject* object){
+                                          object->setSelected(true);
+                                      });
+    Q_UNUSED(scope);
+
     // perform grouping
-    if (utils::groupObjects(graph(), groupNodeName, selection))
+    if (auto* subgraph = utils::groupObjects(graph(), groupNodeName, selection))
     {
         restoreCmd.clear();
+        Impl::updateAppSelection(*this);
     }
 }
 
@@ -1196,9 +1230,16 @@ GraphScene::expandSubgraph(Graph* groupNode)
     });
 
     // perform expansion
+    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
+                                      this, [](InteractableGraphicsObject* object){
+                                          object->setSelected(true);
+                                      });
+    Q_UNUSED(scope);
+
     if (utils::expandSubgraph(std::unique_ptr<Graph>{groupNode}))
     {
         restoreCmd.clear();
+        Impl::updateAppSelection(*this);
     }
 }
 

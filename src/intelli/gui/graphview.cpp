@@ -62,6 +62,7 @@ GraphView::GraphView(QWidget* parent) :
     GtGraphicsView(nullptr, parent)
 {
     setDragMode(QGraphicsView::ScrollHandDrag);
+
     setRenderHint(QPainter::Antialiasing);
 
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -168,7 +169,7 @@ GraphView::setScene(GraphScene& scene)
 {
     if (graphScene() == &scene) return;
 
-    QGraphicsView::setScene(&scene);
+    GtGraphicsView::setScene(&scene);
     centerScene();
     setScale(1.0);
 
@@ -180,7 +181,7 @@ GraphView::setScene(GraphScene& scene)
 void
 GraphView::clearScene()
 {
-    QGraphicsView::setScene(nullptr);
+    GtGraphicsView::setScene(nullptr);
     centerScene();
     setScale(1.0);
     emit sceneChanged(nullptr);
@@ -229,7 +230,7 @@ GraphView::showGrid(bool show)
 
     m_gridVisible = show;
     resetCachedContent();
-    grid()->showGrid(show);
+//    grid()->showGrid(show);
     emit gridVisibilityChanged();
 }
 
@@ -252,7 +253,7 @@ GraphView::scaleUp()
         if (t.m11() >= m_scaleRange.maximum) return setScale(t.m11());
     }
 
-    QGraphicsView::scale(factor, factor);
+    GtGraphicsView::scale(factor, factor);
     emit scaleChanged(transform().m11(), QPrivateSignal());
 }
 
@@ -269,7 +270,7 @@ GraphView::scaleDown()
         if (t.m11() <= m_scaleRange.minimum) return setScale(t.m11());
     }
 
-    QGraphicsView::scale(factor, factor);
+    GtGraphicsView::scale(factor, factor);
     emit scaleChanged(transform().m11(), QPrivateSignal());
 }
 
@@ -493,12 +494,18 @@ GraphView::mousePressEvent(QMouseEvent* event)
 // SPDX-SnippetBegin
 // SPDX-License-Identifier: LicenseRef-BSD-3-Clause-Dimitri
 // SPDX-SnippetCopyrightText: 2022 Dimitri Pinaev
-    QGraphicsView::mousePressEvent(event);
+    GtGraphicsView::mousePressEvent(event);
     if (event->button() & Qt::LeftButton)
     {
         m_panPosition = mapToScene(event->pos());
     }
-// SPDX-SnippetEnd
+    // SPDX-SnippetEnd
+}
+
+void
+GraphView::mouseReleaseEvent(QMouseEvent* event)
+{
+    GtGraphicsView::mouseReleaseEvent(event);
 }
 
 void
@@ -507,7 +514,7 @@ GraphView::mouseMoveEvent(QMouseEvent* event)
 // SPDX-SnippetBegin
 // SPDX-License-Identifier: LicenseRef-BSD-3-Clause-Dimitri
 // SPDX-SnippetCopyrightText: 2022 Dimitri Pinaev
-    QGraphicsView::mouseMoveEvent(event);
+    GtGraphicsView::mouseMoveEvent(event);
     if (scene() && !scene()->mouseGrabberItem() && event->buttons() & Qt::LeftButton)
     {
         // Make sure shift is not being pressed

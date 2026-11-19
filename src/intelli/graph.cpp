@@ -164,6 +164,10 @@ Graph::Graph() :
 
 Graph::~Graph()
 {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+    gtTrace().verbose()
+        << utils::logPath(*this) << "Deleting Graph!";
+#endif
     emit graphAboutToBeDeleted(QPrivateSignal());
 }
 

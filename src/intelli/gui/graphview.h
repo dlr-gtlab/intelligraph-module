@@ -101,11 +101,13 @@ protected:
 
     void mousePressEvent(QMouseEvent* event) override;
 
+    void mouseReleaseEvent(QMouseEvent* event) override;
+
     void mouseMoveEvent(QMouseEvent* event) override;
 
 private:
 
-    /// hide grid API as is provides a poor interface
+    /// hide grid API as it provides a poor interface
     using GtGraphicsView::grid;
 
     struct Impl;
