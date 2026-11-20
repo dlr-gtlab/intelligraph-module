@@ -11,6 +11,7 @@
 #define GT_INTELLI_UTILITIES_H
 
 #include <intelli/globals.h>
+#include <intelli/exports.h>
 
 #include <gt_finally.h>
 
@@ -129,9 +130,18 @@ inline auto makeReverseIterable(T& t)
     return makeIterable(t.rbegin(), t.rend());
 }
 
-void synchronizePorts(Node& source,
-                      AbstractGraphProvider& target,
-                      std::function<NodePort(NodePort const&)> makePort = nullptr);
+/**
+ * @brief Synchronizes the ports between source and target. Must only be set up
+ * once per node and proivder. Existing ports are not synchronized
+ * @param source Source node
+ * @param target Target, adds ports to the provider side (e.g. output ports for
+ * input provider)
+ * @param makePort Functor defining how to setup the target port
+ */
+GT_INTELLI_EXPORT
+void synchronizeNewPorts(Node& source,
+                         AbstractGraphProvider& target,
+                         std::function<NodePort(NodePort const&)> makePort = nullptr);
 
 template <typename Sender, typename SignalSender,
          typename Reciever, typename SignalReciever>

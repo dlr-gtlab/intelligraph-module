@@ -140,6 +140,26 @@ public:
      */
     ConnectionId connect(NodeId from, PortIndex outIdx, NodeId to, PortIndex inIdx) noexcept(false);
 
+    /**
+     * @brief Disconnects two nodes at the given ports.
+     * If a port index is out of range or the connection does not exist,
+     * an exception is thrown.
+     * @param from Node where the connection begins
+     * @param outIdx Output port of starting node where the connection begins
+     * @param to Node where the connection ends
+     * @param inIdx Input port of the end node where the connection ends
+     */
+    void disconnect(Node& from, PortIndex outIdx, Node& to, PortIndex inIdx) noexcept(false);
+
+    /**
+     * @brief Overload. Disconnects two nodes based on their id.
+     * @param from Node where the connection begins
+     * @param outIdx Output port of starting node where the connection begins
+     * @param to Node where the connection ends
+     * @param inIdx Input port of the end node where the connection ends
+     */
+    void disconnect(NodeId from, PortIndex outIdx, NodeId to, PortIndex inIdx) noexcept(false);
+
 private:
 
     struct Impl;

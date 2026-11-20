@@ -43,3 +43,33 @@ TestDynamicWhiteListNode::TestDynamicWhiteListNode(DynamicNodeOptions options,
 
 }
 
+void
+TestDynamicInputNode::registerOnce()
+{
+    static auto _ = []{
+        return GT_INTELLI_REGISTER_NODE(TestDynamicInputNode, "Test");
+    }();
+    Q_UNUSED(_);
+}
+
+TestDynamicInputNode::TestDynamicInputNode() :
+    intelli::DynamicNode("TestDynamicInputNode", intelli::DynamicNode::DynamicInput)
+{
+
+}
+
+void
+TestDynamicOutputNode::registerOnce()
+{
+    static auto _ = []{
+        return GT_INTELLI_REGISTER_NODE(TestDynamicOutputNode, "Test");
+    }();
+    Q_UNUSED(_);
+}
+
+TestDynamicOutputNode::TestDynamicOutputNode() :
+    intelli::DynamicNode("TestDynamicOutputNode", intelli::DynamicNode::DynamicOutput)
+{
+
+}
+

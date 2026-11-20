@@ -24,8 +24,6 @@ public:
     Q_INVOKABLE GraphInputProvider();
 };
 
-//using GroupInputProvider = GraphInputProvider;
-
 } // namespace intelli
 
 #endif // GT_INTELLI_GRAPHINPUTPROVIDER_H

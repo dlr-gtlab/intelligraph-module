@@ -112,6 +112,7 @@ private:
 template <typename T>
 struct list_type;
 template <typename T>
+// include `intelli/data/list.h`!
 using list_type_t = typename list_type<T>::type;
 template <typename T>
 using list = list_type<T>;

@@ -82,6 +82,7 @@ public:
     // setters to allow function chaining
     NodePort& setCaption(QString v) noexcept { caption = std::move(v); return *this; }
     NodePort& setToolTip(QString v) noexcept { toolTip = std::move(v); return *this; }
+    NodePort& setTypeId(TypeId v) noexcept { typeId = std::move(v); return *this; }
     NodePort& setCaptionVisible(bool v) noexcept { captionVisible = v; return *this; }
     NodePort& setVisible(bool v) noexcept { visible = v; return *this; }
     NodePort& setOptional(bool v) noexcept { optional = v; return *this; }

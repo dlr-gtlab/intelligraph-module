@@ -1222,7 +1222,8 @@ GraphScene::expandSubgraph(Graph* groupNode)
     assert(groupNode);
 
     // create undo command
-    auto appCmd = gtApp->makeCommand(m_graph, tr("Expand group node '%1'").arg(groupNode->caption()));
+    auto appCmd = gtApp->makeCommand(m_graph, tr("Expand group node '%1'")
+                                                  .arg(groupNode->caption()));
 
     auto restoreCmd = gt::finally([&appCmd](){
         appCmd.finalize();

@@ -81,8 +81,8 @@ DynamicNode::DynamicNode(QString const& modelName,
                                   NodeDataFactory::instance().registeredTypeIds() :
                                   std::move(outputWhiteList);
 
-    inputTypes.sort();
-    outputTypes.sort();
+    std::sort(inputTypes.begin(), inputTypes.end());
+    std::sort(outputTypes.begin(), outputTypes.end());
 
     pimpl->inputWhitelist  = inputTypes;
     pimpl->outputWhitelist = outputTypes;
@@ -205,7 +205,7 @@ DynamicNode::isDynamicPort(PortId portId) const
 PortId
 DynamicNode::addStaticInPort(PortInfo port, PortPolicy policy)
 {
-    port.optional = policy & PortPolicy::Optional;
+    if (policy != Keep) port.optional = policy == Optional;
     return insertPort(StaticPort, PortType::In, std::move(port));
 }
 
@@ -230,7 +230,7 @@ DynamicNode::addOutPort(PortInfo port)
 PortId
 DynamicNode::insertInPort(PortInfo port, int idx, PortPolicy policy)
 {
-    port.optional = policy & PortPolicy::Optional;
+    if (policy != Keep) port.optional = policy == Optional;
     return insertPort(DynamicPort, PortType::In, std::move(port), idx);
 }
 
@@ -244,6 +244,14 @@ PortId
 DynamicNode::insertPort(PortOption option, PortType type, PortInfo port, int idx)
 {
     if (idx < 0) idx = std::numeric_limits<int>::max();
+
+    // treat port types not registered as dynamic as static
+    if (option == DynamicPort &&
+        !pimpl->options.testFlag(type == PortType::In ? DynamicInput :
+                                                        DynamicOutput))
+    {
+        option = StaticPort;
+    }
 
     auto const& allPorts = this->ports(type);
     auto& dynamicPorts   = this->dynamicPorts(type);

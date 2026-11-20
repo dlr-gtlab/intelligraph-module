@@ -225,7 +225,6 @@ NodeGraphicsObject::deleteObject()
     {
         return uiData().customDeleteFunction()(&node());
     }
-    assert(this);
     delete pimpl->node;
     return true;
 }

@@ -583,7 +583,7 @@ addPort(DynamicNode& node, PortType type)
         (type == PortType::Out && dynOptions.testFlag(intelli::DynamicNode::NoUserEditableOutput)))
     {
         options = PortEditDialog::DisallowEditingCaption |
-                  PortEditDialog::DisallowEditingOptional;
+                  PortEditDialog::DisallowEditingOptionalFlag;
     }
 
     PortEditDialog dialog{
@@ -638,7 +638,7 @@ editPort(DynamicNode& node, PortType type, NodePort& srcPort)
         (type == PortType::Out && dynOptions.testFlag(intelli::DynamicNode::NoUserEditableOutput)))
     {
         options = PortEditDialog::DisallowEditingCaption |
-                  PortEditDialog::DisallowEditingOptional;
+                  PortEditDialog::DisallowEditingOptionalFlag;
     }
 
     PortEditDialog dialog{

@@ -33,8 +33,6 @@ protected:
     void nodeEvent(NodeEvent const* e);
 };
 
-//using GroupOutputProvider = GraphOutputProvider;
-
 } // namespace intelli
 
 #endif // GT_INTELLI_GRAPHOUTPUTPROVIDER_H

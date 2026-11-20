@@ -162,14 +162,17 @@ TEST(Graph, input_and_output_provider_add_ports)
     ASSERT_EQ(sub.graph.ports(PortType::In).size(),  sub.inNode.ports(PortType::Out).size());
     ASSERT_EQ(sub.graph.ports(PortType::Out).size(), sub.outNode.ports(PortType::In).size());
 
+    EXPECT_EQ(sub.graph.ports(PortType::In)[0].id(),   inPort1);
     EXPECT_EQ(sub.graph.ports(PortType::In)[0].id(),   sub.inNode.ports(PortType::Out)[0].id());
     EXPECT_EQ(sub.graph.ports(PortType::In)[0].typeId, sub.inNode.ports(PortType::Out)[0].typeId);
     EXPECT_EQ(sub.graph.ports(PortType::In)[0].typeId, typeId<DoubleData>());
 
+    EXPECT_EQ(sub.graph.ports(PortType::In)[1].id(),   inPort2);
     EXPECT_EQ(sub.graph.ports(PortType::In)[1].id(),   sub.inNode.ports(PortType::Out)[1].id());
     EXPECT_EQ(sub.graph.ports(PortType::In)[1].typeId, sub.inNode.ports(PortType::Out)[1].typeId);
     EXPECT_EQ(sub.graph.ports(PortType::In)[1].typeId, typeId<StringData>());
 
+    EXPECT_EQ(sub.graph.ports(PortType::Out)[0].id(),   outPort1);
     EXPECT_EQ(sub.graph.ports(PortType::Out)[0].id(),   sub.outNode.ports(PortType::In)[0].id());
     EXPECT_EQ(sub.graph.ports(PortType::Out)[0].typeId, sub.outNode.ports(PortType::In)[0].typeId);
     EXPECT_EQ(sub.graph.ports(PortType::Out)[0].typeId, typeId<IntData>());
@@ -189,9 +192,20 @@ TEST(Graph, input_and_output_provider_add_ports)
     ASSERT_EQ(sub.graph.ports(PortType::Out).size(), 1);
     ASSERT_EQ(sub.inNode.ports(PortType::Out).size(), 3);
     ASSERT_EQ(sub.outNode.ports(PortType::In).size(), 2);
+
+    // changing a port causes the provider to update
+    sub.graph.port(inPort1)->typeId = typeId<IntData>();
+    EXPECT_EQ(sub.inNode.ports(PortType::Out)[0].id(), inPort1);
+    EXPECT_EQ(sub.graph.ports(PortType::In)[0].typeId, typeId<IntData>());
+    EXPECT_EQ(sub.inNode.ports(PortType::Out)[0].typeId, typeId<DoubleData>());
+
+    emit sub.graph.portChanged(inPort1);
+    EXPECT_EQ(sub.inNode.ports(PortType::Out)[0].id(), inPort1);
+    EXPECT_EQ(sub.graph.ports(PortType::In)[0].typeId, typeId<IntData>());
+    EXPECT_EQ(sub.inNode.ports(PortType::Out)[0].typeId, typeId<IntData>());
 }
 
-TEST(GraphConnectioModel, iterate_over_connections)
+TEST(Graph, connection_model_iterate_over_connections)
 {
     test::LinearGraph scenario{};
 
@@ -568,7 +582,7 @@ TEST(Graph, remove_connections_on_node_deletion)
     ASSERT_FALSE(graph.deleteNode(A_id));
 }
 
-// when removing a port connections should be removed
+// when removing a port, connections should be removed
 TEST(Graph, remove_connections_on_port_deletion)
 {
     using namespace intelli;

@@ -314,7 +314,7 @@ Node::addOutPort(NodePort port) noexcept(false)
 PortId
 Node::insertInPort(NodePort port, int idx, PortPolicy policy) noexcept(false)
 {
-    port.optional = policy == PortPolicy::Optional;
+    if (policy != Keep) port.optional = policy == Optional;
     return insertPort(PortType::In, std::move(port), idx);
 }
 

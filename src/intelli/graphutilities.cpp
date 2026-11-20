@@ -41,7 +41,7 @@ namespace
 
 /// creates a copy of the object and returns a unique_ptr
 template <typename SourceGraph, typename NodeVec, typename CommentVec>
-inline auto
+inline void
 resolveSelection(SourceGraph& sourceGraph,
                  View<ObjectUuid> selection,
                  NodeVec& nodes,
@@ -69,6 +69,9 @@ resolveSelection(SourceGraph& sourceGraph,
             continue;
         }
     }
+
+    nodes.removeOne(sourceGraph.inputProvider());
+    nodes.removeOne(sourceGraph.outputProvider());
 }
 
 /// creates a copy of the object and returns a unique_ptr
@@ -274,6 +277,8 @@ intelli::utils::copyObjectsToGraph(Graph const& source,
     QVector<Node const*> nodes;
     nodes.reserve(nodeIter.size());
     std::copy(nodeIter.begin(), nodeIter.end(), std::back_inserter(nodes));
+    nodes.removeOne(source.inputNode());
+    nodes.removeOne(source.outputNode());
 
     CommentGroup const* commentGroup = GuiData::accessCommentGroup(source);
     assert(commentGroup);
@@ -390,6 +395,8 @@ intelli::utils::moveObjectsToGraph(Graph& source, Graph& target)
     QVector<Node const*> nodes;
     nodes.reserve(nodeIter.size());
     std::copy(nodeIter.begin(), nodeIter.end(), std::back_inserter(nodes));
+    nodes.removeOne(source.inputNode());
+    nodes.removeOne(source.outputNode());
 
     CommentGroup* commentGroup = GuiData::accessCommentGroup(source);
     assert(commentGroup);
@@ -552,8 +559,8 @@ Graph* groupObjects(Graph& source,
         dtypeOut.size() != connectionsOut.size()) return {};
 
     // setup input and output ports
-    for (QString const& typeId : dtypeIn ) inputProvider->addPort(typeId);
-    for (QString const& typeId : dtypeOut) outputProvider->addPort(typeId);
+    for (QString const& typeId : dtypeIn ) targetGraphPtr->addInPort(typeId);
+    for (QString const& typeId : dtypeOut) targetGraphPtr->addOutPort(typeId);
 
     // first append subgraph
     Graph* targetGraph = source.appendNode(std::move(targetGraphPtr));
@@ -701,63 +708,96 @@ utils::expandSubgraph(std::unique_ptr<Graph> groupNode)
     assert(outputProvider);
 
     // gather input and output connections
-    QVector<ConnectionUuid> expandedInputConnections, expandedOutputConnections;
+    QVector<ConnectionUuid> expandedConnections;
 
-    // extra scope since group node will be deleted eventually -> avoid dangling
-    // references
+    // extra scope since group node will be deleted eventually
+    // -> avoid dangling references
     {
         // "flatten" connections between parent graph and subgraph
-        auto convertConnection = [targetGraph, &conModel, &groupNode]
-                                 (ConnectionId conId,
-                                  auto& convertedConnections,
-                                  PortType type){
-            ConnectionUuid conUuid = groupNode->connectionUuid(conId);
-
-            bool const isInput = type == PortType::In;
-            if (isInput) conUuid.reverse();
-
-            auto connections = conModel.iterate(groupNode->id(), conUuid.outPort);
+        auto const expandProviderConnections =
+            [targetGraph, &conModel, &groupNode](ConnectionUuid conUuid,
+                                                 QVector<ConnectionUuid>& expandedConnections,
+                                                 PortType type){
+            auto connections = conModel.iterate(groupNode->id(), conUuid.port(type));
             for (ConnectionDetail<NodeId> connection : connections)
             {
                 NodeId targetNodeId = connection.node;
                 Node* targetNode = targetGraph->findNode(targetNodeId);
                 assert(targetNode);
-                conUuid.outNodeId = targetNode->uuid();
-                conUuid.outPort   = connection.port;
+                conUuid.setNode(type, targetNode->uuid());
+                conUuid.setPort(type, connection.port);
 
-                convertedConnections.push_back(isInput ? conUuid.reversed() : conUuid);
+                expandedConnections.push_back(conUuid);
             }
         };
 
+        QVector<ConnectionUuid> expandedInConnections, expandedOutConnections;
+
         auto const& groupConModel = groupNode->connectionModel();
 
-        PortType type = PortType::Out;
-        auto inputCons  = groupConModel.iterateConnections(inputProvider->id(), type);
+        auto inputCons  = groupConModel.iterateConnections(inputProvider->id(), PortType::Out);
         for (ConnectionId conId : inputCons)
         {
-            convertConnection(conId, expandedInputConnections, type);
+            expandProviderConnections(groupNode->connectionUuid(conId),
+                                      expandedInConnections,
+                                      PortType::Out);
         }
 
-        type = PortType::In;
-        auto outputCons = groupConModel.iterateConnections(outputProvider->id(), type);
+        auto outputCons = groupConModel.iterateConnections(outputProvider->id(), PortType::In);
         for (ConnectionId conId : outputCons)
         {
-            convertConnection(conId, expandedInputConnections, type);
+            expandProviderConnections(groupNode->connectionUuid(conId),
+                                      expandedOutConnections,
+                                      PortType::In);
         }
+
+        // remove forwarding connections between both providers
+
+        NodeUuid const outputProviderUuid = outputProvider->uuid();
+        QVector<ConnectionUuid> newExpandedInConnections;
+
+        for (auto iter = expandedInConnections.begin(); iter != expandedInConnections.end();)
+        {
+            auto incr = gt::finally([&iter](){ ++iter; });
+            if (iter->inNodeId != outputProviderUuid) continue;
+
+            expandProviderConnections(*iter,
+                                      newExpandedInConnections,
+                                      PortType::In);
+            iter = expandedInConnections.erase(iter);
+            incr.clear();
+        }
+
+        NodeUuid const inputProviderUuid = inputProvider->uuid();
+        QVector<ConnectionUuid> newExpandedOutConnections;
+
+        for (auto iter = expandedOutConnections.begin(); iter != expandedOutConnections.end();)
+        {
+            auto incr = gt::finally([&iter](){ ++iter; });
+            if (iter->outNodeId != inputProviderUuid) continue;
+
+            expandProviderConnections(*iter,
+                                      newExpandedOutConnections,
+                                      PortType::Out);
+            iter = expandedOutConnections.erase(iter);
+            incr.clear();
+        }
+
+        // remove duplicate connections
+        expandedConnections = expandedInConnections + newExpandedInConnections +
+                              expandedOutConnections + newExpandedOutConnections;
+        std::sort(expandedConnections.begin(), expandedConnections.end(), [](ConnectionUuid const& a, ConnectionUuid const& b){
+            return std::tie(a.inNodeId, a.inPort) < std::tie(b.inNodeId, b.inPort);
+        });
+        expandedConnections.erase(std::unique(expandedConnections.begin(),
+                                              expandedConnections.end()),
+                                  expandedConnections.end());
     }
 
-    // delete provider nodes
-    if (!groupNode->deleteNode(groupNode->inputNode()->id()) ||
-        !groupNode->deleteNode(groupNode->outputNode()->id()))
-    {
-        gtError() << makeError
-                  << QObject::tr("Failed to remove provider nodes!");
-        return false;
-    }
-
-    inputProvider = nullptr;
-    outputProvider = nullptr;
+    // ignore provider nodes
     auto nodes = groupNode->nodes();
+    nodes.removeOne(inputProvider);
+    nodes.removeOne(outputProvider);
 
     // update node positions
     QPolygonF selectionPoly;
@@ -783,15 +823,14 @@ utils::expandSubgraph(std::unique_ptr<Graph> groupNode)
     }
 
     // delete group node
+    inputProvider = nullptr;
+    outputProvider = nullptr;
     groupNode.reset();
 
     // install connections to moved nodes
-    for (auto* connections : {&expandedInputConnections, &expandedOutputConnections})
+    for (auto conUuid : asConst(expandedConnections))
     {
-        for (ConnectionUuid const& conUuid : asConst(*connections))
-        {
-            targetGraph->appendConnection(targetGraph->connectionId(conUuid));
-        }
+        targetGraph->appendConnection(targetGraph->connectionId(conUuid));
     }
 
     return true;

@@ -63,7 +63,7 @@ Graph::Graph(QString const& modelName, bool initProviders) :
         input->setUserHidden(!gtApp || !gtApp->devMode());
         input->setUserHidden(true);
         input->setId(nextId++);
-        utils::synchronizePorts(*this, *input);
+        utils::synchronizeNewPorts(*this, *input);
         auto inputProvider = appendNode(std::move(input), NodeIdPolicy::Keep);
         
         auto output = std::make_unique<GraphOutputProvider>();
@@ -71,7 +71,7 @@ Graph::Graph(QString const& modelName, bool initProviders) :
         output->setUserHidden(!gtApp || !gtApp->devMode());
         output->setUserHidden(true);
         output->setId(nextId++);
-        utils::synchronizePorts(*this, *output);
+        utils::synchronizeNewPorts(*this, *output);
         auto outputProvider = appendNode(std::move(output), NodeIdPolicy::Keep);
 
         // forward input data of graph to input provider
@@ -678,7 +678,7 @@ Graph::connectionUuid(ConnectionId conId) const
     auto* inNode  = findNode(conId.inNodeId);
     if (!outNode || !inNode)
     {
-        gtWarning( )<< makeError
+        gtWarning() << makeError
                     << (!outNode ? nodeNotFound(conId.outNodeId) :
                                    nodeNotFound(conId.inNodeId));
         return invalid<ConnectionUuid>();
@@ -1011,6 +1011,14 @@ Graph::moveNode(NodeId nodeId, Graph& targetGraph, NodeIdPolicy policy)
 bool
 Graph::moveNode(Node& node, Graph& targetGraph, NodeIdPolicy policy)
 {
+    if (node.isDefault())
+    {
+        gtWarning()
+            << utils::logPath(*this)
+            << QObject::tr("Cannot move default node '%1'!").arg(node.caption());
+        return false;
+    }
+
     Modification cmd = modify();
     Q_UNUSED(cmd);
 
@@ -1395,14 +1403,14 @@ Graph::eval()
 
     // evaluate branch
     auto* executor = GraphExecutionModel::make(*this);
-    executor->reset();
-
-    NodeDataInterface* dataModel = executor;
-    if (!dataModel)
+    if (!executor)
     {
         gtError() << makeError << tr("data model not found!");
         return evalFailed();
     }
+    executor->reset();
+
+    NodeDataInterface* dataModel = executor;
 
     // set input data
     for (NodePort const& port : ports(PortType::In))
@@ -1439,30 +1447,6 @@ Graph::eval()
         {
             return evalFailed();
         }
-
-//        NodeDataInterface* dataModel = GraphExecutionModel::accessExecModel(*this);
-
-//        // set output data
-//        for (NodePort const& port : ports(PortType::Out))
-//        {
-//            assert(port.visible);
-
-//            if (!outputNode->port(port.id()))
-//            {
-//                gtError() << makeError()
-//                          << tr("port '%1' in output provider not found!")
-//                                 .arg(toString(port));
-//                return evalFailed();
-//            }
-
-//            if (!setNodeData(port.id(), dataModel->nodeData(outputNode->uuid(), port.id())))
-//            {
-//                gtError() << makeError()
-//                          << tr("failed to set output data for port '%1'!")
-//                                 .arg(toString(port));
-//                return evalFailed();
-//            }
-//        }
     }, std::chrono::seconds{60});
 }
 
@@ -1656,11 +1640,29 @@ printableCaption(Node const* node, NodeId_t id)
 
     if (qobject_cast<GraphInputProvider const*>(node))
     {
-        return QStringLiteral("id_%1((I))").arg(idStr);
+        Graph const* graph = Graph::accessGraph(*node);
+        Graph const* root = graph->rootGraph();
+
+        int idx = 0;
+        while (graph && graph != root)
+        {
+            idx++;
+            graph = graph->parentGraph();
+        }
+        return QStringLiteral("id_%1((I_%2))").arg(idStr).arg(idx);
     }
     if (qobject_cast<GraphOutputProvider const*>(node))
     {
-        return QStringLiteral("id_%1((O))").arg(idStr);
+        Graph const* graph = Graph::accessGraph(*node);
+        Graph const* root = graph->rootGraph();
+
+        int idx = 0;
+        while (graph && graph != root)
+        {
+            idx++;
+            graph = graph->parentGraph();
+        }
+        return QStringLiteral("id_%1((O_%2))").arg(idStr).arg(idx);
     }
 
     QString caption = node ? gt::brackets(node->caption()) : "{NULL}";

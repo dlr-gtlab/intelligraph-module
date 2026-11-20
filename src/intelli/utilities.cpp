@@ -12,11 +12,19 @@
 #include <intelli/private/utils.h>
 
 void
-intelli::utils::synchronizePorts(Node& source,
+intelli::utils::synchronizeNewPorts(Node& source,
                                  AbstractGraphProvider& target,
                                  std::function<NodePort(NodePort const&)> makePort)
 {
     using namespace intelli;
+
+    auto currentPorts = source.getPorts(target.providerType());
+
+    QVector<PortId> ignoredPorts;
+    std::transform(currentPorts.begin(),
+                   currentPorts.end(),
+                   std::back_inserter(ignoredPorts),
+                   [](NodePort const& p){ return p.id(); });
 
     auto onPortInserted =
         [&source, &target, makePort](PortType type, PortIndex idx){
@@ -31,7 +39,7 @@ intelli::utils::synchronizePorts(Node& source,
                             type == PortType::In ? "in":"out");
         };
 
-        PortInfo* srcPort = source.port(source.portId(type, idx));
+        PortInfo* srcPort = source.port(type, idx);
         if (!srcPort)
         {
             gtError() << makeError() << QObject::tr("(Source port not found)");
@@ -50,12 +58,14 @@ intelli::utils::synchronizePorts(Node& source,
     };
 
     auto onPortChanged =
-        [&source, &target, makePort](PortId portId){
+        [&source, &target, makePort, ignoredPorts](PortId portId){
 
         assert(portId.isValid());
 
         PortType type = source.portType(portId);
         if (type != target.providerType()) return;
+
+        if (ignoredPorts.contains(portId)) return;
 
         auto const makeError = [&source, type, portId](){
             return relativeNodePath(source) + QStringLiteral(": ") +

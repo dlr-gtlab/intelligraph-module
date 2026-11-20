@@ -31,7 +31,7 @@ public:
     {
         NoOption = 0,
         DisallowEditingCaption,
-        DisallowEditingOptional,
+        DisallowEditingOptionalFlag,
     };
     using Options = UFlags<Option>;
 

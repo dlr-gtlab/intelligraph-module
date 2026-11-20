@@ -32,15 +32,20 @@ struct PortEditDialog::Impl
     /// instead of raw type id
     QHash<TypeId, TypeName> typeToName;
 
+    // cppcheck-suppress unusedStructMember
     QPushButton* portCaptionVisibleBtn{};
+    // cppcheck-suppress unusedStructMember
     QLineEdit* portCaptionEdit{};
+    // cppcheck-suppress unusedStructMember
     QComboBox* portTypeComboBox{};
+    // cppcheck-suppress unusedStructMember
     QCheckBox* listTypeCheckBox{};
+    // cppcheck-suppress unusedStructMember
     QCheckBox* portOptionalCheckBox{};
 
     TypeId typeId{};
     QString caption{};
-    bool captionVisible = true;
+
     bool hideListTypes = false;
 };
 
@@ -110,7 +115,7 @@ PortEditDialog::PortEditDialog(PortType portType,
     {
         pimpl->portCaptionEdit->setEnabled(false);
     }
-    if (options.testFlag(DisallowEditingOptional))
+    if (options.testFlag(DisallowEditingOptionalFlag))
     {
         pimpl->portCaptionVisibleBtn->setEnabled(false);
     }
@@ -197,7 +202,6 @@ PortEditDialog::PortEditDialog(PortType portType,
     };
 
     auto updateCaptionVisibility = [this](bool checked){
-        pimpl->captionVisible = checked;
         pimpl->portCaptionVisibleBtn->setIcon(
             checked ? gt::gui::icon::eye() : gt::gui::icon::eyeOff());
         pimpl->portCaptionVisibleBtn->setToolTip(
@@ -219,9 +223,9 @@ PortEditDialog::PortEditDialog(PortType portType,
             this, updateCaption);
     connect(pimpl->portCaptionVisibleBtn, &QPushButton::clicked,
             this, updateCaptionVisibility);
-    connect(pimpl->listTypeCheckBox, &QCheckBox::checkStateChanged,
+    connect(pimpl->listTypeCheckBox, &QCheckBox::stateChanged,
             this, updateListBtn);
-    connect(pimpl->portOptionalCheckBox, &QCheckBox::checkStateChanged,
+    connect(pimpl->portOptionalCheckBox, &QCheckBox::stateChanged,
             this, updatePortOptional);
 
     pimpl->portTypeComboBox->setCurrentText(pimpl->typeToName[intelli::typeId<DoubleData>()]);
@@ -311,7 +315,7 @@ PortEditDialog::caption() const
 bool
 PortEditDialog::captionVisible() const
 {
-    return pimpl->captionVisible;
+    return pimpl->portCaptionVisibleBtn->isChecked();
 }
 
 bool

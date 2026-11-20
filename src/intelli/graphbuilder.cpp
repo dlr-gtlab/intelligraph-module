@@ -73,7 +73,7 @@ GraphBuilder::addGraph(std::vector<PortInfo> const& inPorts,
     if (!inNodeUuid.isEmpty()) input->setUuid(inNodeUuid);
     if (!outNodeUuid.isEmpty()) output->setUuid(outNodeUuid);
 
-    if (!inNodeUuid.isEmpty() && !outNodeUuid.isEmpty()) graph->resetGlobalConnectionModel();
+    if (!inNodeUuid.isEmpty() || !outNodeUuid.isEmpty()) graph->resetGlobalConnectionModel();
 
     auto success = true;
     for (auto& port : inPorts)
@@ -103,13 +103,16 @@ GraphBuilder::addGraph(std::vector<PortInfo> const& inPorts,
 }
 
 Node&
-GraphBuilder::addNode(QString const& className, Position pos) noexcept(false)
+GraphBuilder::addNode(QString const& className,
+                      Position pos) noexcept(false)
 {
     return addNode(className, NodeUuid{}, pos);
 }
 
 Node&
-GraphBuilder::addNode(QString const& className, NodeUuid const& nodeUuid, Position pos) noexcept(false)
+GraphBuilder::addNode(QString const& className,
+                      NodeUuid const& nodeUuid,
+                      Position pos) noexcept(false)
 {
     auto node = NodeFactory::instance().tryMakeNode(className);
     if (!node)
@@ -127,7 +130,9 @@ GraphBuilder::addNode(QString const& className, NodeUuid const& nodeUuid, Positi
 }
 
 Node&
-GraphBuilder::addNodeHelper(std::unique_ptr<Node> node, Position pos, NodeUuid const& nodeUuid)
+GraphBuilder::addNodeHelper(std::unique_ptr<Node> node,
+                            Position pos,
+                            NodeUuid const& nodeUuid)
 {
     assert(node);
     if (!pos.isNull()) node->setPos(pos);
@@ -148,7 +153,10 @@ GraphBuilder::addNodeHelper(std::unique_ptr<Node> node, Position pos, NodeUuid c
 }
 
 ConnectionId
-GraphBuilder::connect(Node& from, PortIndex outIdx, Node& to, PortIndex inIdx) noexcept(false)
+GraphBuilder::connect(Node& from,
+                      PortIndex outIdx,
+                      Node& to,
+                      PortIndex inIdx) noexcept(false)
 {
     auto const buildError = [&](){
         return std::string{
@@ -171,7 +179,8 @@ GraphBuilder::connect(Node& from, PortIndex outIdx, Node& to, PortIndex inIdx) n
         Node& errNode = (&from != pimpl->graph->findNode(from.id())) ? from : to;
         throw std::logic_error{
             buildError() +
-            ", node '" + errNode.caption().toStdString() + "' has not been added to the graph before! " +
+            ", node '" + errNode.caption().toStdString() +
+            "' has not been added to the graph before! " +
             gt::brackets(pimpl->graph->caption().toStdString())
         };
     }
@@ -219,7 +228,10 @@ GraphBuilder::connect(Node& from, PortIndex outIdx, Node& to, PortIndex inIdx) n
 }
 
 ConnectionId
-GraphBuilder::connect(NodeId from, PortIndex outIdx, NodeId to, PortIndex inIdx) noexcept(false)
+GraphBuilder::connect(NodeId from,
+                      PortIndex outIdx,
+                      NodeId to,
+                      PortIndex inIdx) noexcept(false)
 {
     auto const buildError = [&](){
         return std::string{
@@ -246,7 +258,100 @@ GraphBuilder::connect(NodeId from, PortIndex outIdx, NodeId to, PortIndex inIdx)
 }
 
 void
-intelli::setNodeProperty(Node& node, QString const& propertyId, QVariant value) noexcept(false)
+GraphBuilder::disconnect(Node& from,
+                         PortIndex outIdx,
+                         Node& to,
+                         PortIndex inIdx) noexcept(false)
+{
+    auto const buildError = [&](){
+        return std::string{
+            "GraphBuilder: Failed to disconnect node " +
+            gt::squoted(from.caption().toStdString()) + " and " +
+            gt::squoted(to.caption().toStdString())
+        };
+    };
+    auto const buildPortError = [&](unsigned idx, auto str){
+        return buildError() +
+               ", " + str + "-going port index '" + std::to_string(idx) +
+               "' is out of bounds! " +
+               gt::brackets(pimpl->graph->caption().toStdString());
+    };
+
+    // check if nodes exist within the graph
+    if (&from != pimpl->graph->findNode(from.id()) ||
+        &to   != pimpl->graph->findNode(to.id()))
+    {
+        Node& errNode = (&from != pimpl->graph->findNode(from.id())) ? from : to;
+        throw std::logic_error{
+            buildError() +
+            ", node '" + errNode.caption().toStdString() +
+            "' has not been added to the graph before! " +
+            gt::brackets(pimpl->graph->caption().toStdString())
+        };
+    }
+
+    // check if out and in going ports exists
+    auto* outPort = from.port(from.portId(PortType::Out, outIdx));
+    if (!outPort)
+    {
+        throw std::logic_error{ buildPortError(outIdx, "out") };
+    }
+    auto* inPort  = to.port(to.portId(PortType::In, inIdx));
+    if (!inPort)
+    {
+        throw std::logic_error{ buildPortError(inIdx, "in") };
+    }
+
+    ConnectionId conId{};
+    conId.outNodeId = from.id();
+    conId.outPort = from.portId(PortType::Out, outIdx);
+    conId.inNodeId = to.id();
+    conId.inPort = to.portId(PortType::In, inIdx);
+
+    if (!pimpl->graph->deleteConnection(conId))
+    {
+        throw std::logic_error{
+            buildError() +
+            ", disconnecting failed! " +
+            gt::brackets(pimpl->graph->caption().toStdString())
+        };
+    }
+}
+
+void
+GraphBuilder::disconnect(NodeId from,
+                         PortIndex outIdx,
+                         NodeId to,
+                         PortIndex inIdx) noexcept(false)
+{
+    auto const buildError = [&](){
+        return std::string{
+            "GraphBuilder: Failed to disconnect node " +
+            gt::squoted(std::to_string(from)) + " and " +
+            gt::squoted(std::to_string(to))
+        };
+    };
+
+    Node* sourceNode = pimpl->graph->findNode(from);
+    Node* targetNode = pimpl->graph->findNode(to);
+
+    // check if nodes exist within the graph
+    if (!sourceNode || !targetNode)
+    {
+        throw std::logic_error{
+            buildError() +
+            ", nodes have not been added to the graph before! " +
+            gt::brackets(pimpl->graph->caption().toStdString())
+        };
+    }
+
+    return disconnect(*sourceNode, outIdx, *targetNode, inIdx);
+}
+
+void
+intelli::setNodeProperty(Node& node,
+                         QString const& propertyId,
+                         QVariant value) noexcept(false)
 {
     auto* property = node.findProperty(propertyId);
     if (!property)
@@ -269,7 +374,8 @@ intelli::setNodeProperty(Node& node, QString const& propertyId, QVariant value) 
 }
 
 QVariant
-intelli::nodeProperty(Node& node, QString const& propertyId) noexcept(false)
+intelli::nodeProperty(Node& node,
+                      QString const& propertyId) noexcept(false)
 {
     auto* property = node.findProperty(propertyId);
     if (!property)

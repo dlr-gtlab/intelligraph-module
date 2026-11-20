@@ -219,9 +219,14 @@ public:
     /// enum for defining whether a port is optional
     enum PortPolicy
     {
+        /// keeps whatever optional setting the port is set to
+        Keep = 0,
+        /// overwrites port to required
         Required,
+        /// overwrites port to be optional
         Optional,
-        DefaultPortPolicy = Optional
+        /// alias for default value
+        DefaultPortPolicy = Keep
     };
 
     /**

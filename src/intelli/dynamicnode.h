@@ -53,17 +53,19 @@ public:
                                        NoUserEditableOutput,
         /// same as `DynamicInput` but users cannot add or delete ports, but may
         /// edit type-id, caption, and other properties.
+        /// May be combined with `NoUserEditableInput` to disable editing too
         NoUserManagedInput  = DynamicInput  | 1 << 4,
-        /// same as `NoUserManagedInput` but for output ports.
+        /// Same as `NoUserManagedInput` but for output ports.
         NoUserManagedOutput = DynamicOutput | 1 << 5,
-        /// same as `NoUserManagedInput` but for input and output ports.
+        /// Same as `NoUserManagedInput` but for input and output ports.
         NoUserManagedInputAndOutput = NoUserManagedInput |
                                       NoUserManagedOutput,
-        /// inidicates that the user is not prompted when adding input ports
+        /// Inidicates that the user is not prompted when adding input ports
+        /// Only needed if ports may be managed by the user
         HideAddPortDialogForInputs = 1 << 6,
-        /// inidicates that the user is not prompted when adding output ports
+        /// Same as `HideAddPortDialogForInputs` for output ports
         HideAddPortDialogForOutputs = 1 << 7,
-        /// inidicates that the user is not prompted when adding ports
+        /// Same as `HideAddPortDialogForInputs` for input and output ports
         HideAddPortDialog = HideAddPortDialogForInputs |
                             HideAddPortDialogForOutputs,
 
@@ -92,14 +94,16 @@ public:
     using DynamicNodeOptions = UFlags<DynamicNodeOption>;
 
     /**
-     * @brief Returns the whitelist used for the input ports
-     * @return Whitelist for the input ports.
+     * @brief Returns the whitelist used for dynamic input ports.
+     * Static ports are not affected by the whitelist.
+     * @return Whitelist for dynamic input ports.
      */
     QStringList const& inputWhitelist() const noexcept;
 
     /**
-     * @brief Returns the whitelist used for the output ports
-     * @return Whitelist for the output ports.
+     * @brief Returns the whitelist used for dynamic output ports.
+     * Static ports are not affected by the whitelist.
+     * @return Whitelist for dynamic output ports.
      */
     QStringList const& outputWhitelist() const noexcept;
 
@@ -134,7 +138,9 @@ public:
     /**
      * @brief Appends a dynamic/user input port. User ports are saved
      * persistently and may be added, modifed or removed at runtime. Ideally
-     * these should only be outside the constructor scope.
+     * these should only be added outside the constructor scope.
+     * If dynamic input ports are disabled for this node, the port is added
+     * as a static port instead. In this case prefer `addStaticInPort` instead.
      * @param port Port to append
      * @param policy Port policy
      * @return Port id
@@ -144,7 +150,9 @@ public:
     /**
      * @brief Appends a dynamic/user output port. User ports are saved
      * persistently and may be added, modifed or removed at runtime. Ideally
-     * these should only be outside the constructor scope.
+     * these should only be added outside the constructor scope.
+     * If dynamic output ports are disabled for this node, the port is added
+     * as a static port instead. In this case prefer `addStaticOutPort` instead.
      * @param port Port to append
      * @param policy Port policy
      * @return Port id
@@ -153,6 +161,8 @@ public:
 
     /**
      * @brief Inserts a user input port at the given position.
+     * If dynamic input ports are disabled for this node, the port is inserted
+     * as a static port instead. In this case prefer `addStaticInPort` instead.
      * @param port Port to insert
      * @param idx Where to insert the port. The port will always be inserted
      * behind the last static port if any was registered.
@@ -163,6 +173,8 @@ public:
 
     /**
      * @brief Inserts a user output port at the given position.
+     * If dynamic output ports are disabled for this node, the port is inserted
+     * as a static port instead. In this case prefer `addStaticOutPort` instead.
      * @param port Port to insert
      * @param idx Where to insert the port. The port will always be inserted
      * behind the last static port if any was registered.
@@ -192,6 +204,14 @@ protected:
                 DynamicNodeOptions options = DynamicInputAndOutput,
                 GtObject* parent = nullptr);
 
+    /**
+     * @brief DynamicNode
+     * @param modelName
+     * @param inputWhiteList
+     * @param outputWhiteList
+     * @param options
+     * @param parent
+     */
     DynamicNode(QString const& modelName,
                 QStringList inputWhiteList,
                 QStringList outputWhiteList,
@@ -221,14 +241,19 @@ protected:
 
     /**
      * @brief Common helper method for inserting a port at a given location.
-     * It can both insert a static and dynamic/user port
-     * @param option Port option (static or dynamic)
+     * It can both insert a static and dynamic/user port.
+     * @param option Port option (static or dynamic). If dynamic ports are
+     * disabled for this node and port type, the port is treated as a static
+     * port instead.
      * @param type Port type
      * @param port Port to insert
      * @param idx Where to insert the port
      * @return Port id
      */
-    virtual PortId insertPort(PortOption option, PortType type, PortInfo port, int idx = -1);
+    virtual PortId insertPort(PortOption option,
+                              PortType type,
+                              PortInfo port,
+                              int idx = -1);
 
     /**
      * @brief Can be used to override the portId used for inserting a new port
