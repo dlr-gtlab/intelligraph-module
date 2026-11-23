@@ -91,11 +91,17 @@ TEST(Span, construction_initializer_ist)
     static_assert(std::is_constructible<intelli::View<int>, std::initializer_list<int>>::value,
                   "View should allow construction from initializer lists");
 
-    intelli::View<int> span{1, 2, 3, 4};
+    auto verify = [](intelli::View<int> s){
+        EXPECT_EQ(s.size(), 4);
+        EXPECT_EQ(s.front(), 1);
+        EXPECT_EQ(s[0], 1);
+        EXPECT_EQ(s[1], 2);
+        EXPECT_EQ(s[2], 3);
+        EXPECT_EQ(s[3], 4);
+        EXPECT_EQ(s.back(), 4);
+    };
 
-    EXPECT_EQ(span.size(), 4);
-    EXPECT_EQ(span[2], 3);
-    EXPECT_EQ(span.back(), 4);
+    verify({1, 2, 3, 4});
 }
 
 TEST(Span, modify)

@@ -99,6 +99,7 @@ public:
     {}
 
     /// std::initializer_list
+    /// Span has the same lifetime as the initializer list!
     template <typename U = T, typename = std::enable_if_t<std::is_const<U>::value>>
     Span(std::initializer_list<std::remove_const_t<U>> ilist) noexcept :
         Span(ilist.begin(), ilist.size())
