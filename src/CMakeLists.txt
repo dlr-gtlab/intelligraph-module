@@ -84,7 +84,7 @@ set(PUBLIC_HEADERS
     intelli/gui/graphics/interactableobject.h
     intelli/gui/graphics/nodeobject.h
     intelli/gui/widgets/porteditdialog.h
-    intelli/node/abstractgroupprovider.h
+    intelli/node/abstractgraphprovider.h
     intelli/node/graphinputprovider.h
     intelli/node/graphoutputprovider.h
     intelli/node/input/boolinput.h

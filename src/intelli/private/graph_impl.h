@@ -13,7 +13,7 @@
 #include <intelli/graph.h>
 #include <intelli/connection.h>
 #include <intelli/nodedatafactory.h>
-#include <intelli/node/abstractgroupprovider.h>
+#include <intelli/node/abstractgraphprovider.h>
 #include <intelli/private/utils.h>
 
 #include <gt_logging.h>

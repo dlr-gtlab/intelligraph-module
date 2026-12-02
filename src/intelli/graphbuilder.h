@@ -11,7 +11,7 @@
 #define GT_INTELLI_GRAPHBUILDER_H
 
 #include <intelli/node.h>
-#include <intelli/node/abstractgroupprovider.h>
+#include <intelli/node/abstractgraphprovider.h>
 
 #include <gt_typetraits.h>
 

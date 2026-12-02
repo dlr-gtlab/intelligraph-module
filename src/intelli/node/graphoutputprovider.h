@@ -10,7 +10,7 @@
 #ifndef GT_INTELLI_GRAPHOUTPUTPROVIDER_H
 #define GT_INTELLI_GRAPHOUTPUTPROVIDER_H
 
-#include <intelli/node/abstractgroupprovider.h>
+#include <intelli/node/abstractgraphprovider.h>
 
 namespace intelli
 {

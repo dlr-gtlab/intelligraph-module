@@ -107,9 +107,6 @@ class GT_INTELLI_EXPORT Graph : public DynamicNode
 {
     Q_OBJECT
 
-    template <PortType>
-    friend class AbstractGroupProvider;
-
     friend class GraphBuilder;
     friend class GraphScene;
 
