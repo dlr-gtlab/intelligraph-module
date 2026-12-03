@@ -674,9 +674,9 @@ intelli::exec::detachedEvaluation(Node& node, NodeDataInterface* model)
     auto executor = node.findChild<DetachedExecutor*>();
     if (executor && !executor->canEvaluateNode())
     {
-        gtError() << utils::logPath(node)
-                  << QObject::tr("Failed to evaluate node! (Node is already executing)");
-        return false;
+        gtWarning() << utils::logPath(node)
+                    << QObject::tr("Node is already executing, ignoring!");
+        executor = nullptr;
     }
 
     if (!executor) executor = new DetachedExecutor(&node);

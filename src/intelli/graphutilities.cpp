@@ -89,7 +89,7 @@ copyNodeToGraph(Graph const& source,
                 Graph& target,
                 LogFunc const& makeError)
 {
-    if (node.nodeFlags() & NodeFlag::Unique) return {nullptr, true};
+    if (node.isDefault() || node.nodeFlags().testFlag(intelli::Unique)) return {nullptr, true};
     if (!(node.objectFlags() & GtObject::UserDeletable)) return {nullptr, true};
 
     Node* copiedNode = target.appendNode(makeCopy(node));

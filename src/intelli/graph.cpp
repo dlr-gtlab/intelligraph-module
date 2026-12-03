@@ -1208,6 +1208,7 @@ Graph::restoreNode(Node* node)
                     << utils::logPath(*this)
                     << tr("Node '%1' changed uuid but node was not found in cache! (uuid: %2)")
                            .arg(relativeNodePath(*node), node->uuid());
+                delete node;
                 return;
             }
 

@@ -82,7 +82,6 @@ enum class NodeEvalMode : unsigned
     Custom = 1 << 3 | IsBlockingMask,
     /// Inidcates that the inputs of the node should be forwarded to the outputs
     /// of the node
-    // TODO: remove, only a hack for input output providers
     ForwardInputsToOutputs [[deprecated("Obsolete, use `Blocking` instead")]] = 1 << 4 | IsBlockingMask,
     /// Default behaviour
     Default = Detached,

@@ -499,15 +499,12 @@ NodeUI::toConstDynamicNode(GtObject const* obj)
 bool
 NodeUI::canRenameNodeObject(GtObject* obj)
 {
-    if (!obj || toDummyNode(obj))
+    if (!obj || toDummyNode(obj) || obj->isDefault())
     {
         return false;
     }
-    if (auto* node = toNode(obj))
-    {
-        return !(node->nodeFlags() & Unique);
-    }
-    return true;
+    auto const* node = toNode(obj);
+    return node && !(node->nodeFlags() & Unique);
 }
 
 void

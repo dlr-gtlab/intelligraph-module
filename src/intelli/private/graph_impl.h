@@ -18,6 +18,8 @@
 
 #include <gt_logging.h>
 
+#include <cstring>
+
 
 namespace intelli
 {
@@ -186,16 +188,18 @@ struct Graph::Impl
                   MakeError const& makeError)
     {
         // check if node is unique
-        if (!(node.nodeFlags() & NodeFlag::Unique)) return true;
+        if (!node.isDefault() &&
+            !node.nodeFlags().testFlag(NodeFlag::Unique)) return true;
 
-        auto const& nodes = graph.nodes();
         for (auto const& entry : graph.pimpl->local)
         {
-            assert(entry.node);
-            if (entry.node->modelName() == node.modelName())
+            assert(entry.node && entry.node->metaObject());
+            assert(node.metaObject());
+            if (std::strcmp(entry.node->metaObject()->className(),
+                            node.metaObject()->className()) == 0)
             {
-                gtWarning() << makeError
-                            << tr("(node is unique and already exists)");
+                gtError() << makeError
+                          << tr("(node is unique and already exists)");
                 return false;
             }
         }

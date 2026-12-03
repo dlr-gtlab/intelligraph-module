@@ -161,8 +161,7 @@ NodePainter::customBackgroundColor() const
         return style::tint(bg, gt::gui::color::warningText(), 0.15);
     }
 
-    if (node.nodeFlags() & NodeFlag::Unique ||
-        qobject_cast<Graph const*>(&node))
+    if (node.isDefault() || qobject_cast<Graph const*>(&node))
     {
         return style::tint(bg, 20);
     }

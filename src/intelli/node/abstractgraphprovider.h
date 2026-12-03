@@ -35,6 +35,7 @@ public:
         assert(type != PortType::NoType && "Invalid PortType!");
 
         setFlag(UserDeletable, false);
+        setNodeFlag(Unique, true);
         setNodeEvalMode(NodeEvalMode::Blocking);
 
         Position offset{250, 0};
