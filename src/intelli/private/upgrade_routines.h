@@ -385,9 +385,18 @@ replace_port_ids_in_connections(QDomElement& graph,
                                .firstChildElement(gt::xml::S_OBJECTLIST_TAG)
                                .firstChildElement(gt::xml::S_OBJECT_TAG);
 
-    while (connectionGroup.attribute(gt::xml::S_CLASS_TAG) != "intelli::ConnectionGroup")
+    while (!connectionGroup.isNull() &&
+           connectionGroup.attribute(gt::xml::S_CLASS_TAG) != "intelli::ConnectionGroup")
     {
         connectionGroup = connectionGroup.nextSiblingElement(gt::xml::S_OBJECT_TAG);
+    }
+
+    if (connectionGroup.isNull())
+    {
+        gtInfo() << gt::log::nospace
+                 << QStringLiteral(" ").repeated(indent)
+                 << QObject::tr("Skipping null connection group!");
+        return true;
     }
 
     auto const connections
@@ -468,10 +477,18 @@ replace_node_ids_in_connections(QDomElement& graph,
     auto connectionGroup = graph
                                .firstChildElement(gt::xml::S_OBJECTLIST_TAG)
                                .firstChildElement(gt::xml::S_OBJECT_TAG);
-
-    while (connectionGroup.attribute(gt::xml::S_CLASS_TAG) != "intelli::ConnectionGroup")
+    while (!connectionGroup.isNull() &&
+           connectionGroup.attribute(gt::xml::S_CLASS_TAG) != "intelli::ConnectionGroup")
     {
         connectionGroup = connectionGroup.nextSiblingElement(gt::xml::S_OBJECT_TAG);
+    }
+
+    if (connectionGroup.isNull())
+    {
+        gtInfo() << gt::log::nospace
+                 << QStringLiteral(" ").repeated(indent)
+                 << QObject::tr("Skipping null connection group!");
+        return true;
     }
 
     auto const connections
@@ -701,11 +718,12 @@ update_node_ids_for_0_16_0(QDomElement& root,
 
             gtInfo() << gt::log::nospace
                      << QStringLiteral(" ").repeated(indent)
-                     << QObject::tr("Updating node id of '%1' from %2 to %3 (clas: %4)")
+                     << QObject::tr("Updating node id of '%1' from %2 to %3 (class: %4)")
                             .arg(inputProvider.attribute(gt::xml::S_NAME_TAG),
                                  QString::number(oldNodeId),
                                  QString::number(newNodeId),
                                  inputProvider.attribute(gt::xml::S_CLASS_TAG));
+
             replace_value_of_property(inputProvider, "id", QString::number(newNodeId));
             replace_node_ids_in_connections(graph, oldNodeId, newNodeId, indent + 1);
         }
@@ -715,7 +733,15 @@ update_node_ids_for_0_16_0(QDomElement& root,
             assert(oldNodeId.isValid());
             NodeId newNodeId = reservedOutputNodeId;
 
-            replace_value_of_property(inputProvider, "id", QString::number(newNodeId));
+            gtInfo() << gt::log::nospace
+                     << QStringLiteral(" ").repeated(indent)
+                     << QObject::tr("Updating node id of '%1' from %2 to %3 (class: %4)")
+                            .arg(outputProvider.attribute(gt::xml::S_NAME_TAG),
+                                 QString::number(oldNodeId),
+                                 QString::number(newNodeId),
+                                 outputProvider.attribute(gt::xml::S_CLASS_TAG));
+
+            replace_value_of_property(outputProvider, "id", QString::number(newNodeId));
             replace_node_ids_in_connections(graph, oldNodeId, newNodeId, indent + 1);
         }
         indent--;

@@ -415,7 +415,7 @@ public:
         EXPECT_TRUE(graph.findNode(d2Id));
 
         auto const* subgraph = qobject_cast<Graph const*>(graph.findNode(gId));
-        ASSERT_TRUE(subgraph);
+        assert(subgraph);
 
         auto const& conModel = graph.connectionModel();
         auto const* subConModel = &subgraph->connectionModel();
@@ -428,8 +428,8 @@ public:
         auto inPorts = subgraph->getPorts(PortType::In);
         auto outPorts = subgraph->getPorts(PortType::Out);
 
-        ASSERT_EQ(inPorts.size(), 3u);
-        ASSERT_EQ(outPorts.size(), 3u);
+        assert(inPorts.size() == 3u);
+        assert(outPorts.size() == 3u);
 
         EXPECT_EQ(inPorts[0].typeId, typeId<DoubleData>());
         EXPECT_EQ(inPorts[1].typeId, typeId<DoubleData>());

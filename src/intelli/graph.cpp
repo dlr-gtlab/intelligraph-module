@@ -60,7 +60,6 @@ Graph::Graph(QString const& modelName, bool initProviders) :
 
         auto input = std::make_unique<GraphInputProvider>();
         input->setDefault(true);
-        input->setUserHidden(!gtApp || !gtApp->devMode());
         input->setUserHidden(true);
         input->setId(nextId++);
         utils::synchronizeNewPorts(*this, *input);
@@ -68,7 +67,6 @@ Graph::Graph(QString const& modelName, bool initProviders) :
         
         auto output = std::make_unique<GraphOutputProvider>();
         output->setDefault(true);
-        output->setUserHidden(!gtApp || !gtApp->devMode());
         output->setUserHidden(true);
         output->setId(nextId++);
         utils::synchronizeNewPorts(*this, *output);
@@ -169,6 +167,10 @@ Graph::~Graph()
         << utils::logPath(*this) << "Deleting Graph!";
 #endif
     emit graphAboutToBeDeleted(QPrivateSignal());
+
+    pimpl->modificationCount += 1;
+    auto ignoreModifications = gt::finally([this](){ pimpl->modificationCount -= 1; });
+    Q_UNUSED(ignoreModifications)
 
     // update global connection model
     auto iter = connectionModel().begin();
@@ -1449,16 +1451,11 @@ Graph::eval()
 
     auto future = executor->evaluateNode(outputNode->uuid());
 
-    future.then([this,
-                 evaluation = std::move(evaluation),
-                 self = QPointer<Graph>{this},
-                 outputNode = QPointer<GraphOutputProvider>{outputNode}](bool success) mutable {
-        assert(self);
-        assert(outputNode);
-
-        if (!success)
+    future.then([evaluation = std::move(evaluation),
+                 self = QPointer<Graph>{this}](bool success) {
+        if (!success && self)
         {
-            return evalFailed();
+            return self->evalFailed();
         }
     }, std::chrono::seconds{60});
 }

@@ -511,7 +511,7 @@ void
 NodeUI::renameNode(GtObject* obj)
 {
     auto* node = toNode(obj);
-    if (!node && !canRenameNodeObject(node)) return;
+    if (!node || !canRenameNodeObject(node)) return;
 
     GtInputDialog dialog(GtInputDialog::TextInput);
     dialog.setWindowTitle(tr("Rename Node Object"));
@@ -585,7 +585,7 @@ addPort(DynamicNode& node, PortType type)
 
     PortEditDialog dialog{
         type,
-        type == PortType::In ? node.inputWhitelist() : node.outputWhitelist(),
+        (type == PortType::In) ? node.inputWhitelist() : node.outputWhitelist(),
         options
     };
 
@@ -640,7 +640,7 @@ editPort(DynamicNode& node, PortType type, NodePort& srcPort)
 
     PortEditDialog dialog{
         type,
-        type == PortType::In ? node.inputWhitelist() : node.outputWhitelist(),
+        (type == PortType::In) ? node.inputWhitelist() : node.outputWhitelist(),
         options
     };
     dialog.setTypeId(srcPort.typeId);

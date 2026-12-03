@@ -676,6 +676,7 @@ intelli::exec::detachedEvaluation(Node& node, NodeDataInterface* model)
     {
         gtWarning() << utils::logPath(node)
                     << QObject::tr("Node is already executing, ignoring!");
+        executor->ignoreResults();
         executor = nullptr;
     }
 

@@ -445,6 +445,7 @@ struct Graph::Impl
                 gtWarning() << utils::logPath(*graph)
                             << tr("Failed to delete node") << nodeId
                             << tr("(node was not found in global model!)");
+                graph->pimpl->local.erase(localIter);
                 return;
             }
 

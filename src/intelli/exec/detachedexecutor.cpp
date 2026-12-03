@@ -196,6 +196,12 @@ DetachedExecutor::canEvaluateNode()
 }
 
 void
+DetachedExecutor::ignoreResults()
+{
+    m_collected = true;
+};
+
+void
 DetachedExecutor::onFinished()
 {
     if (!m_node)
@@ -225,6 +231,8 @@ DetachedExecutor::onCanceled()
 void
 DetachedExecutor::onResultReady(int result)
 {
+    if (m_collected) return;
+
     if (!m_node)
     {
         gtError() << utils::logScope<DetachedExecutor>()

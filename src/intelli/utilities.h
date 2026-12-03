@@ -132,7 +132,8 @@ inline auto makeReverseIterable(T& t)
 
 /**
  * @brief Synchronizes the ports between source and target. Must only be set up
- * once per node and proivder. Existing ports are not synchronized
+ * once per node and proivder. Existing ports are not synchronized.
+ * Port order is not synchronized, syncs using port ids.
  * @param source Source node
  * @param target Target, adds ports to the provider side (e.g. output ports for
  * input provider)

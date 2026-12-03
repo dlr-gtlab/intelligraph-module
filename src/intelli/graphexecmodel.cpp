@@ -794,8 +794,10 @@ GraphExecutionModel::nodeEvaluationStarted(NodeUuid const& nodeUuid)
                    .arg(nodeUuid);
         return;
     }
-
-    impl()->evaluatingNodes.push_back(nodeUuid);
+    if (!utils::contains(impl()->evaluatingNodes, nodeUuid))
+    {
+        impl()->evaluatingNodes.push_back(nodeUuid);
+    }
 
     item->state = NodeEvalState::Evaluating;
     emit item.node->nodeEvalStateChanged();
@@ -897,7 +899,7 @@ GraphExecutionModel::onNodeEvaluated(NodeUuid const& nodeUuid)
         if (Graph* subgraph = qobject_cast<Graph*>(item.node))
         {
             submodel = accessExecModel(*subgraph);
-            submodel->beginModification();
+            if (submodel) submodel->beginModification();
         }
 
         auto cleanup = gt::finally([submodel](){

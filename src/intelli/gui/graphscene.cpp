@@ -462,13 +462,13 @@ updateAppSelection(GraphScene& scene)
 
     if (selection.size() == 1)
     {
-        auto node = graphics_cast<NodeGraphicsObject*>(selection.front());
+        auto* node = graphics_cast<NodeGraphicsObject*>(selection.front());
         if (node)
         {
-            Node* n = &node->node();
-            QTimer::singleShot(0, n, [n](){
-                emit gtApp->objectSelected(n);
-                emit gtApp->selectionByUuidRequested(n->uuid());
+            QTimer::singleShot(0, node, [node]() mutable {
+                if (!node->isSelected()) return;
+                emit gtApp->objectSelected(&node->node());
+                emit gtApp->selectionByUuidRequested(node->node().uuid());
             });
         }
     }

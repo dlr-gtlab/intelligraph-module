@@ -445,9 +445,10 @@ NodeGraphicsObject::mousePressEvent(QGraphicsSceneMouseEvent* event)
         // fixes issue where the node may be unselected in the next frame due to
         // a qApp->processEvents in properties dock causing the mouse click
         // event being fired twice
-        QTimer::singleShot(0, pimpl->node, [n = pimpl->node.data()](){
-            emit gtApp->objectSelected(n);
-            emit gtApp->selectionByUuidRequested(n->uuid());
+        QTimer::singleShot(0, pimpl->node, [this](){
+            if (!isSelected()) return;
+            emit gtApp->objectSelected(pimpl->node);
+            emit gtApp->selectionByUuidRequested(pimpl->node->uuid());
         });
     }
 }
@@ -556,9 +557,10 @@ NodeGraphicsObject::sceneEventFilter(QGraphicsItem* watched, QEvent* event)
         // fixes issue where the node may be unselected in the next frame due to
         // a qApp->processEvents in properties dock causing the mouse click
         // event being fired twice
-        QTimer::singleShot(0, pimpl->node, [n = pimpl->node.data()](){
-            emit gtApp->objectSelected(n);
-            emit gtApp->selectionByUuidRequested(n->uuid());
+        QTimer::singleShot(0, pimpl->node, [this](){
+            if (!isSelected()) return;
+            emit gtApp->objectSelected(pimpl->node);
+            emit gtApp->selectionByUuidRequested(pimpl->node->uuid());
         });
     }
 

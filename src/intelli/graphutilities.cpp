@@ -786,8 +786,11 @@ utils::expandSubgraph(std::unique_ptr<Graph> groupNode)
         // remove duplicate connections
         expandedConnections = expandedInConnections + newExpandedInConnections +
                               expandedOutConnections + newExpandedOutConnections;
-        std::sort(expandedConnections.begin(), expandedConnections.end(), [](ConnectionUuid const& a, ConnectionUuid const& b){
-            return std::tie(a.inNodeId, a.inPort) < std::tie(b.inNodeId, b.inPort);
+        std::sort(expandedConnections.begin(),
+                  expandedConnections.end(),
+                  [](ConnectionUuid const& a, ConnectionUuid const& b){
+            return std::tie(a.inNodeId, a.inPort, a.outNodeId, a.outPort) <
+                   std::tie(b.inNodeId, b.inPort, b.outNodeId, b.outPort);
         });
         expandedConnections.erase(std::unique(expandedConnections.begin(),
                                               expandedConnections.end()),

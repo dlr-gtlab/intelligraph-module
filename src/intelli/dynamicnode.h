@@ -87,7 +87,7 @@ public:
         NoUserDynamicInputAndOutput
             [[deprecated("Use `NoUserEditableInputAndOutput`"
                          " or `NoUserManagedInputAndOutput` instead")]]
-            = NoUserEditableInput | NoUserEditableOutput,
+            = NoUserEditableInputAndOutput  | NoUserManagedInputAndOutput
     };
 
     using Option [[deprecated("Use `DynamicNodeOption` instead")]] = DynamicNodeOption;

@@ -46,7 +46,7 @@ struct PortEditDialog::Impl
     TypeId typeId{};
     QString caption{};
 
-    bool hideListTypes = false;
+    bool allowTogglingListType = false;
 };
 
 PortEditDialog::PortEditDialog(PortType portType,
@@ -62,12 +62,17 @@ PortEditDialog::PortEditDialog(PortType portType,
     auto& factory = NodeDataFactory::instance();
 
     auto isListType = [&](TypeId const& t){ return factory.isListType(t); };
-    pimpl->hideListTypes =
-        (std::count_if(typeIdWhiteList.begin(), typeIdWhiteList.end(), isListType) * 2) == typeIdWhiteList.size();
+    pimpl->allowTogglingListType =
+        std::all_of(typeIdWhiteList.begin(), typeIdWhiteList.end(),
+                    [&](TypeId const& t){
+                        return isListType(t) ?
+                                   typeIdWhiteList.contains(factory.innerType(t)) :
+                                   typeIdWhiteList.contains(factory.listType(t));
+                    });
 
     for (TypeId const& typeId : typeIdWhiteList)
     {
-        if (pimpl->hideListTypes && factory.isListType(typeId)) continue;
+        if (pimpl->allowTogglingListType && factory.isListType(typeId)) continue;
 
         TypeName typeName = factory.typeName(typeId);
         if (pimpl->typeToName.find(typeName) != pimpl->typeToName.end())
@@ -114,13 +119,14 @@ PortEditDialog::PortEditDialog(PortType portType,
     if (options.testFlag(DisallowEditingCaption))
     {
         pimpl->portCaptionEdit->setEnabled(false);
+        pimpl->portCaptionVisibleBtn->setEnabled(false);
     }
     if (options.testFlag(DisallowEditingOptionalFlag))
     {
-        pimpl->portCaptionVisibleBtn->setEnabled(false);
+        pimpl->portOptionalCheckBox->setEnabled(false);
     }
 
-    if (!pimpl->hideListTypes)
+    if (!pimpl->allowTogglingListType)
     {
         pimpl->listTypeCheckBox->hide();
         listTypeLabel->hide();
@@ -228,14 +234,14 @@ PortEditDialog::PortEditDialog(PortType portType,
     connect(pimpl->portOptionalCheckBox, &QCheckBox::stateChanged,
             this, updatePortOptional);
 
-    pimpl->portTypeComboBox->setCurrentText(pimpl->typeToName[intelli::typeId<DoubleData>()]);
+    pimpl->portTypeComboBox->setCurrentText(pimpl->typeToName.value(intelli::typeId<DoubleData>()));
 
     updateListBtn(pimpl->listTypeCheckBox->isChecked());
     updateCaptionVisibility(pimpl->portCaptionVisibleBtn->isChecked());
     updatePortOptional(true);
 
     // invalid inputs -> abort dialog
-    if (typeIds.empty())
+    if (pimpl->portTypeComboBox->currentText().isEmpty())
     {
         gtWarning() << tr("Failed to edit port data, invalid type ids!");
         QTimer::singleShot(0, this, &QDialog::reject);
@@ -255,13 +261,13 @@ PortEditDialog::setTypeId(TypeId const& typeId)
     auto& factory = NodeDataFactory::instance();
 
     TypeId tmpTypeId = typeId;
-    if (pimpl->hideListTypes && factory.isListType(typeId))
+    if (pimpl->allowTogglingListType && factory.isListType(typeId))
     {
         tmpTypeId = factory.innerType(tmpTypeId);
         pimpl->listTypeCheckBox->setChecked(true);
     }
 
-    pimpl->portTypeComboBox->setCurrentText(pimpl->typeToName[tmpTypeId]);
+    pimpl->portTypeComboBox->setCurrentText(pimpl->typeToName.value(tmpTypeId));
     emit pimpl->portTypeComboBox->currentTextChanged(pimpl->portTypeComboBox->currentText());
     setCaption(pimpl->caption);
 }
