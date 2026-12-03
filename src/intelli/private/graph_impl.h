@@ -416,6 +416,11 @@ struct Graph::Impl
 
         void operator()(NodeId nodeId)
         {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+            gtTrace().verbose().nospace()
+                << utils::logPath(*graph)
+                << " Removing NodeId '" << nodeId << "'";
+#endif
             auto localIter = graph->pimpl->local.find(nodeId);
             if (localIter == graph->pimpl->local.end())
             {
@@ -481,12 +486,23 @@ struct Graph::Impl
         {
             assert(graph);
             assert(model);
-            assert(conId.isValid());
-            assert(conId.inNodeId != conId.outNodeId);
         }
 
         bool operator()()
         {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+            gtTrace().verbose().nospace()
+                << utils::logPath(*graph) << " Removing '" << conId << "'";
+#endif
+            if (!conId.isValid() || conId.inNodeId == conId.outNodeId)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete invalid connection %1")
+                           .arg(toString(conId));
+                return false;
+            }
+
             auto inConnection  = ConnectionDetail<NodeId_t>::fromConnection(conId.reversed());
             auto outConnection = ConnectionDetail<NodeId_t>::fromConnection(conId);
 
@@ -507,10 +523,30 @@ struct Graph::Impl
                 return false;
             }
 
-            assert(targetNode->node &&
-                   get_node_id<NodeId_t>{}(targetNode->node) == conId.inNodeId);
-            assert(sourceNode->node &&
-                   get_node_id<NodeId_t>{}(sourceNode->node) == conId.outNodeId);
+            if (!targetNode->node || !sourceNode->node)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete connection %1")
+                           .arg(toString(conId))
+                    << tr("(in-node %1, out-node %2!)")
+                           .arg(targetNode->node ? "found" : "not found")
+                           .arg(sourceNode->node ? "found" : "not found");
+                return false;
+            }
+
+            if (get_node_id<NodeId_t>{}(targetNode->node) != conId.inNodeId ||
+                get_node_id<NodeId_t>{}(sourceNode->node) != conId.outNodeId)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete connection %1")
+                           .arg(toString(conId))
+                    << tr("(%1 in-node, %2 out-node!)")
+                           .arg(targetNode->node ? "valid" : "invalid")
+                           .arg(sourceNode->node ? "valid" : "invalid");
+                return false;
+            }
 
             auto inIdx  = targetNode->predecessors.indexOf(inConnection);
             auto outIdx = sourceNode->successors.indexOf(outConnection);

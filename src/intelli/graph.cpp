@@ -169,6 +169,18 @@ Graph::~Graph()
         << utils::logPath(*this) << "Deleting Graph!";
 #endif
     emit graphAboutToBeDeleted(QPrivateSignal());
+
+    // update global connection model
+    auto iter = connectionModel().begin();
+    while (iter != connectionModel().end())
+    {
+        NodeId id = iter.key();
+        Impl::NodeDeleted{this}(id); // invalidates iter
+
+        iter = connectionModel().begin();
+        assert((iter == connectionModel().end() || iter.key() != id) &&
+               "duplicate node id!");
+    }
 }
 
 Graph*
@@ -1676,7 +1688,7 @@ template<typename Model>
 QString
 debugGraphHelper(Model const& data)
 {
-    QString debugString;
+    QStringList debugString;
 
     auto begin = data.keyValueBegin();
     auto end   = data.keyValueEnd();
@@ -1685,7 +1697,7 @@ debugGraphHelper(Model const& data)
         auto& conData = iter->second;
 
         QString const& caption = printableCaption(conData.node, iter->first);
-        debugString += QStringLiteral("\t") + caption + QStringLiteral("\n");
+        debugString += QStringLiteral("\t") + caption;
 
         for (auto& con : conData.successors)
         {
@@ -1694,8 +1706,7 @@ debugGraphHelper(Model const& data)
             QString text = QStringLiteral("\t") + caption +
                            QStringLiteral(" --") + QString::number(con.sourcePort) +
                            QStringLiteral(" : ") + QString::number(con.port) +
-                           QStringLiteral("--> ") + printableCaption(otherNode, con.node) +
-                           QStringLiteral("\n");
+                           QStringLiteral("--> ") + printableCaption(otherNode, con.node);
             if (debugString.contains(text)) continue;
 
             debugString += text;
@@ -1708,15 +1719,15 @@ debugGraphHelper(Model const& data)
             QString text = QStringLiteral("\t") + printableCaption(otherNode, con.node) +
                            QStringLiteral(" --") + QString::number(con.port) +
                            QStringLiteral(" : ") + QString::number(con.sourcePort) +
-                           QStringLiteral("--> ") + caption +
-                           QStringLiteral("\n");
+                           QStringLiteral("--> ") + caption;
             if (debugString.contains(text)) continue;
 
             debugString += text;
         }
     }
 
-    return debugString;
+    debugString.sort();
+    return debugString.join("\n");
 }
 
 } // namespace

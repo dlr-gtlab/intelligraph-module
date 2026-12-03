@@ -19,6 +19,9 @@
 #include <intelli/node/graphinputprovider.h>
 #include <intelli/node/graphoutputprovider.h>
 
+#include <gt_objectmemento.h>
+#include <gt_objectmementodiff.h>
+
 namespace intelli
 {
 
@@ -830,4 +833,42 @@ TEST(GraphUtilities, expand_empty_group)
     }
 
     s.verifyEvaluation();
+}
+
+TEST(GraphUtilities, group_objects_diff_and_restore)
+{
+    using namespace intelli;
+
+    test::ListTestGraph s;
+
+    // evaluate graph
+    qDebug() << "### START";
+
+    s.verify();
+    s.verifyEvaluation();
+
+    GtObjectMemento start = s.graph.toMemento();
+
+    qDebug() << "### GROUPING OBJECTS";
+    ASSERT_TRUE(utils::groupObjects(s.graph, "Subgraph", {s.l2Uuid, s.l3Uuid}));
+
+    s.verifyEvaluation();
+
+    GtObjectMemento end = s.graph.toMemento();
+    GtObjectMementoDiff diff{start, end};
+
+    qDebug() << "### REVERTING DIFF";
+    ASSERT_TRUE(s.graph.revertDiff(diff));
+    qDebug() << "### DIFF REVERTED";
+
+    s.verify();
+    s.verifyEvaluation();
+
+    qDebug() << "### APPLYING DIFF";
+    s.graph.applyDiff(diff);
+    qDebug() << "### DIFF APPLIED";
+
+    s.verifyEvaluation();
+
+    qDebug() << "### END";
 }

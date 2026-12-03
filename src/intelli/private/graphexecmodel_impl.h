@@ -1264,6 +1264,7 @@ struct GraphExecutionModel::Impl
             model.impl()->autoEvaluatingNodes.begin(),
             model.impl()->autoEvaluatingNodes.end()
         };
+
         sortDependencies(model, dummy);
 
         removeEvaluatedNodes(model, dummy);

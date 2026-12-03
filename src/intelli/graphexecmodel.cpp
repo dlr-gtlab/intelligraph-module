@@ -1012,7 +1012,7 @@ void
 GraphExecutionModel::onNodeDeleted(Graph* graph, NodeId nodeId)
 {
     assert(nodeId != invalid<NodeId>());
-    assert(graph);
+    assert(graph && graph == &this->graph());
 
     auto const makeError = [](Graph const& graph){
         return utils::logScope<GraphExecutionModel>() + QChar{' '} +
@@ -1027,6 +1027,9 @@ GraphExecutionModel::onNodeDeleted(Graph* graph, NodeId nodeId)
         << tr("Node deleted - updated execution model! ('%1' (%2))")
                .arg(relativeNodePath(*item.node))
                .arg(nodeId);
+
+    assert(exec::nodeDataInterface(*item.node) == this);
+    exec::setNodeDataInterface(*item.node, nullptr);
 
     impl()->data.erase(item.entry);
 

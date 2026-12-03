@@ -755,8 +755,8 @@ template <>
 struct get_node_id<NodeId>
 {
     template <typename T>
-    NodeId operator()(T const* o) { assert(o); return o->nodeId(); }
-    NodeId operator()(Node const* node) { assert(node); return node->id(); }
+    NodeId operator()(T const* o) { return o ? o->nodeId() : NodeId{}; }
+    NodeId operator()(Node const* node) { return node ? node->id() : NodeId{}; }
     NodeId operator()(NodeId nodeId) { return nodeId; }
 };
 
@@ -764,8 +764,8 @@ template <>
 struct get_node_id<NodeUuid>
 {
     template <typename T>
-    NodeId operator()(T const* o) { assert(o); return o->nodeUuid(); }
-    NodeUuid operator()(Node const* node) { assert(node); return node->uuid(); }
+    NodeId operator()(T const* o) { return o ? o->nodeUuid() : NodeUuid{}; }
+    NodeUuid operator()(Node const* node) { return node ? node->uuid()  : NodeUuid{}; }
     NodeUuid operator()(NodeUuid nodeUuid) { return nodeUuid; }
 };
 
@@ -780,7 +780,14 @@ relativeNodePath(Node const& node)
     auto const* root = node.template findRoot<Node const*>();
     if (!root) return node.caption();
 
-    return root->caption() + (node.objectPath().remove(root->objectPath())).replace(';', '/');
+    QString path = node.caption();
+    GtObject const* obj = node.parentObject();
+    while (obj && obj != root)
+    {
+        path = obj->objectName() + QChar{'/'} + path;
+        obj  = obj->parentObject();
+    }
+    return root->caption() + QChar{'/'} + path;
 }
 
 inline QString

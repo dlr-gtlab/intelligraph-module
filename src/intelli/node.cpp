@@ -112,6 +112,10 @@ Node::Node(QString const& modelName, GtObject* parent) :
 
 Node::~Node()
 {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+    gtTrace().verbose()
+        << utils::logPath(*this) << "Deleting Node!";
+#endif
     emit nodeAboutToBeDeleted(id(), QPrivateSignal());
 }
 
