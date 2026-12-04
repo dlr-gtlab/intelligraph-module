@@ -16,8 +16,8 @@
 #include <intelli/nodefactory.h>
 #include <intelli/nodedatafactory.h>
 #include <intelli/utilities.h>
-#include <intelli/node/groupinputprovider.h>
-#include <intelli/node/groupoutputprovider.h>
+#include <intelli/node/graphinputprovider.h>
+#include <intelli/node/graphoutputprovider.h>
 #include <intelli/gui/commentgroup.h>
 #include <intelli/gui/commentdata.h>
 #include <intelli/gui/guidata.h>
@@ -199,16 +199,20 @@ highlightCompatibleNodes(GraphScene& scene,
 
     // all nodes downstream are incompatible
     QSet<NodeId> dependencies;
-    auto const accumulate = [&conModel](QSet<NodeId>& storage, auto const& range, PortType type, auto const& lambda) -> void {
+    auto const accumulate = [&conModel](QSet<NodeId>& storage,
+                                        auto const& range,
+                                        PortType type,
+                                        auto const& lambda) -> void {
         for (NodeId nodeId : range)
         {
             if (storage.contains(nodeId)) continue;
             storage.insert(nodeId);
-            lambda(storage, conModel.iterateNodes(nodeId, type), type, lambda);
+            lambda(storage, conModel.iterateNodeIds(nodeId, type), type, lambda);
         }
     };
 
-    accumulate(dependencies, conModel.iterateNodes(sourceNodeId, targetType), targetType, accumulate);
+    accumulate(dependencies, conModel.iterateNodeIds(sourceNodeId, targetType),
+               targetType, accumulate);
     dependencies.insert(sourceNodeId);
 
     // for all other nodes check if a connection can be created
@@ -440,10 +444,34 @@ pasteFrom(GraphScene& scene, Graph& dummy)
         object->setSelected(true);
     });
     Q_UNUSED(scope);
+
     auto cmd = gtApp->makeCommand(&scene.graph(), tr("Paste objects"));
     Q_UNUSED(cmd);
 
-    return utils::moveObjectsToGraph(dummy, scene.graph());
+    if (!utils::moveObjectsToGraph(dummy, scene.graph())) return false;
+
+    updateAppSelection(scene);
+    return false;
+}
+
+static void
+updateAppSelection(GraphScene& scene)
+{
+    // update app's selection
+    auto const selection = findSelectedItems<InteractableGraphicsObject*>(scene);
+
+    if (selection.size() == 1)
+    {
+        auto* node = graphics_cast<NodeGraphicsObject*>(selection.front());
+        if (node)
+        {
+            QTimer::singleShot(0, node, [node]() mutable {
+                if (!node->isSelected()) return;
+                emit gtApp->objectSelected(&node->node());
+                emit gtApp->selectionByUuidRequested(node->node().uuid());
+            });
+        }
+    }
 }
 
 /// Helper opject to encompass all data necessary for cutting objects seamlessly.
@@ -514,7 +542,7 @@ struct CutOperation
         Q_UNUSED(cmd);
 
         // delete cut objects
-        for (auto& item : qAsConst(Impl::CutOperation::instance().objects))
+        for (auto& item : asConst(Impl::CutOperation::instance().objects))
         {
             if (item) item->deleteObject();
         }
@@ -527,7 +555,7 @@ struct CutOperation
     /// clears a cut operation
     void clear()
     {
-        for (auto& item : qAsConst(objects))
+        for (auto& item : asConst(objects))
         {
             if(item) item->setOpacity(1);
         }
@@ -758,7 +786,7 @@ GraphScene::alignObjectsToGrid()
     auto cmd = gtApp->makeCommand(m_graph, tr("Align selection to grid"));
     Q_UNUSED(cmd);
 
-    for (QGraphicsItem* item : qAsConst(items))
+    for (QGraphicsItem* item : asConst(items))
     {
         if (auto* object = graphics_cast<InteractableGraphicsObject*>(item))
         {
@@ -790,7 +818,7 @@ GraphScene::deleteSelectedObjects()
         });
     };
 
-    /// create popus for certain objects to notify that these are not deletable
+    /// create pop-ups for certain objects to notify that these are not deletable
     auto const createPopups = [](auto begin,
                                  auto end,
                                  GraphScene* scene,
@@ -923,6 +951,7 @@ GraphScene::selectAll()
     {
         object->setSelected(true);
     }
+    Impl::updateAppSelection(*this);
 }
 
 void
@@ -1050,6 +1079,7 @@ GraphScene::onObjectContextMenu(InteractableGraphicsObject* object)
 
     if (!object->isSelected()) clearSelection();
     object->setSelected(true);
+    Impl::updateAppSelection(*this);
 
     auto selected = Impl::findSelectedItems<InteractableGraphicsObject*>(*this);
     assert(!selected.empty());
@@ -1080,7 +1110,7 @@ GraphScene::onObjectContextMenu(InteractableGraphicsObject* object)
 
     bool areNodesSelected = !selectedNodes.empty();
     Node* selectedNode = areNodesSelected ? &selectedNodes.front()->node() : nullptr;
-    Graph* selectedGraphNode = NodeUI::toGraph(selectedNode);
+    Graph* selectedGraphNode = qobject_cast<Graph*>(selectedNode);
 
     bool allDeletable = std::all_of(selectedNodes.begin(),
                                     selectedNodes.end(),
@@ -1171,10 +1201,18 @@ GraphScene::groupSelection()
         gtApp->undoStack()->undo();
     });
 
+    // perform expansion
+    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
+                                      this, [](InteractableGraphicsObject* object){
+                                          object->setSelected(true);
+                                      });
+    Q_UNUSED(scope);
+
     // perform grouping
-    if (utils::groupObjects(graph(), groupNodeName, selection))
+    if (auto* subgraph = utils::groupObjects(graph(), groupNodeName, selection))
     {
         restoreCmd.clear();
+        Impl::updateAppSelection(*this);
     }
 }
 
@@ -1184,7 +1222,8 @@ GraphScene::expandSubgraph(Graph* groupNode)
     assert(groupNode);
 
     // create undo command
-    auto appCmd = gtApp->makeCommand(m_graph, tr("Expand group node '%1'").arg(groupNode->caption()));
+    auto appCmd = gtApp->makeCommand(m_graph, tr("Expand group node '%1'")
+                                                  .arg(groupNode->caption()));
 
     auto restoreCmd = gt::finally([&appCmd](){
         appCmd.finalize();
@@ -1192,9 +1231,16 @@ GraphScene::expandSubgraph(Graph* groupNode)
     });
 
     // perform expansion
+    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
+                                      this, [](InteractableGraphicsObject* object){
+                                          object->setSelected(true);
+                                      });
+    Q_UNUSED(scope);
+
     if (utils::expandSubgraph(std::unique_ptr<Graph>{groupNode}))
     {
         restoreCmd.clear();
+        Impl::updateAppSelection(*this);
     }
 }
 
@@ -1257,6 +1303,8 @@ GraphScene::onNodeAppended(Node* node)
     connect(entity, &NodeGraphicsObject::makeDraftConnection,
             this, &GraphScene::onMakeDraftConnection,
             Qt::DirectConnection);
+
+    if (node->isUserHidden()) entity->hide();
 
     auto* ptr = entity.get();
 
@@ -1327,7 +1375,7 @@ GraphScene::onConnectionDeleted(ConnectionId conId)
                              Impl::findObjectById(conId));
     if (iter == m_connections.end())
     {
-        gtError() << utils::logId(this)
+        gtError() << utils::logScope<GraphScene>()
                   << tr("Failed to remove connection:") << conId;
         return;
     }
@@ -1412,7 +1460,7 @@ GraphScene::onCommentDeleted(CommentData* comment)
                              Impl::findObjectById(comment));
     if (iter == m_comments.end())
     {
-        gtError() << utils::logId(this)
+        gtError() << utils::logScope<GraphScene>()
                   << tr("Failed to remove comment:") << (void*)comment;
         return;
     }

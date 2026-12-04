@@ -21,7 +21,7 @@ TestDynamicNode::registerOnce()
 }
 
 TestDynamicNode::TestDynamicNode() :
-    intelli::DynamicNode("MyDynamicNode", intelli::DynamicNode::NoDefaultListTypes)
+    intelli::DynamicNode("MyDynamicNode")
 {
 
 }
@@ -35,9 +35,40 @@ TestDynamicWhiteListNode::registerOnce()
     Q_UNUSED(_);
 }
 
-TestDynamicWhiteListNode::TestDynamicWhiteListNode(QStringList inputWhiteList,
+TestDynamicWhiteListNode::TestDynamicWhiteListNode(DynamicNodeOptions options,
+                                                   QStringList inputWhiteList,
                                                    QStringList outputWhiteList) :
-    intelli::DynamicNode("MyDynamicWhiteListNode", inputWhiteList, outputWhiteList, intelli::DynamicNode::NoDefaultListTypes)
+    intelli::DynamicNode("MyDynamicWhiteListNode", inputWhiteList, outputWhiteList, options)
+{
+
+}
+
+void
+TestDynamicInputNode::registerOnce()
+{
+    static auto _ = []{
+        return GT_INTELLI_REGISTER_NODE(TestDynamicInputNode, "Test");
+    }();
+    Q_UNUSED(_);
+}
+
+TestDynamicInputNode::TestDynamicInputNode() :
+    intelli::DynamicNode("TestDynamicInputNode", intelli::DynamicNode::DynamicInput)
+{
+
+}
+
+void
+TestDynamicOutputNode::registerOnce()
+{
+    static auto _ = []{
+        return GT_INTELLI_REGISTER_NODE(TestDynamicOutputNode, "Test");
+    }();
+    Q_UNUSED(_);
+}
+
+TestDynamicOutputNode::TestDynamicOutputNode() :
+    intelli::DynamicNode("TestDynamicOutputNode", intelli::DynamicNode::DynamicOutput)
 {
 
 }

@@ -13,12 +13,19 @@
 #include <intelli/graph.h>
 #include <intelli/connection.h>
 #include <intelli/nodedatafactory.h>
+#include <intelli/node/abstractgraphprovider.h>
 #include <intelli/private/utils.h>
 
 #include <gt_logging.h>
 
+#include <cstring>
+
+
 namespace intelli
 {
+
+/// Offset starting id of new nodes to allow adding default nodes
+constexpr static NodeId s_startingNodeId{64};
 
 /// Helper struct to "hide" implementation details and template functions
 struct Graph::Impl
@@ -33,7 +40,13 @@ struct Graph::Impl
     /// the graph is no longer being modified
     bool resetAfterModification = false;
 
-    template <typename MakeError = QString(*)()>
+    // TODO: this should be fixed with #1370 (GTlab Core)
+    // Default nodes may update their uuid when merging mementos.
+    // Since there is no way of reacting to a node uuid changes we'll record
+    // the uuids of the default nodes here and update the graph on the fly
+    QHash<Node*, NodeUuid> defaultNodes;
+
+    template <typename MakeError = std::function<gt::log::Stream&(gt::log::Stream&)>>
     static inline bool
     canAppendConnection(Graph const& graph,
                         ConnectionId conId,
@@ -44,7 +57,7 @@ struct Graph::Impl
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(invalid connection)");
             }
             return false;
@@ -55,7 +68,7 @@ struct Graph::Impl
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(connection in-node and out-node are qeual)");
             }
             return false;
@@ -66,7 +79,7 @@ struct Graph::Impl
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(connection already exists)");
             }
             return false;
@@ -75,56 +88,70 @@ struct Graph::Impl
         // check if nodes exist
         auto& conModel = graph.connectionModel();
 
-        auto targetNode = conModel.find(conId.inNodeId);;
-        auto sourceNode = conModel.find(conId.outNodeId);
+        auto target = conModel.find(conId.inNodeId);;
+        auto source = conModel.find(conId.outNodeId);
 
-        if (targetNode == conModel.end() || sourceNode == conModel.end())
+        if (target == conModel.end() || source == conModel.end())
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(connection in-node %1, out-node %2)")
-                                   .arg(targetNode == conModel.end() ? "found" : "not found")
-                                   .arg(sourceNode == conModel.end() ? "found" : "not found");
+                                   .arg(target == conModel.end() ? "found" : "not found",
+                                        source == conModel.end() ? "found" : "not found");
             }
             return false;
         }
 
-        assert(targetNode->node->id() == conId.inNodeId &&
-               targetNode->node->parent()  == &graph);
-        assert(sourceNode->node->id() == conId.outNodeId &&
-               sourceNode->node->parent() == &graph);
+        if (!target->node || !source->node)
+        {
+            if (!silent)
+            {
+                gtWarning() << makeError
+                            << tr("(connection in-node %1, out-node %2)")
+                                   .arg(target->node ? "valid" : "null",
+                                        source->node ? "valid" : "null");
+            }
+            return false;
+        }
+
+        assert(target->node->id() == conId.inNodeId &&
+               target->node->parent()  == &graph);
+        assert(source->node->id() == conId.outNodeId &&
+               source->node->parent() == &graph);
 
         // check if ports to connect exist
-        PortInfo* inPort  = targetNode->node->port(conId.inPort);
-        PortInfo* outPort = sourceNode->node->port(conId.outPort);
+        PortInfo* inPort  = target->node->port(conId.inPort);
+        PortInfo* outPort = source->node->port(conId.outPort);
 
         if (!inPort || !outPort)
         {
             if (!silent)
             {
-                gtWarning() << makeError()
-                            << tr("(connection in-port %1, out-port %2)")
-                                   .arg(inPort  ? "found" : "not found")
-                                   .arg(outPort ? "found" : "not found");
+                gtWarning() << makeError
+                            << tr("(connection in-port of node '%3' %1, out-port of node '%4' %2)")
+                                   .arg(inPort  ? "found" : "not found",
+                                        outPort ? "found" : "not found",
+                                        relativeNodePath(*target->node),
+                                        relativeNodePath(*source->node));
             }
             return false;
         }
 
         // check if output is connected to input
-        if (targetNode->node->portType(inPort->id())  ==
-            sourceNode->node->portType(outPort->id()))
+        if (target->node->portType(inPort->id())  ==
+            source->node->portType(outPort->id()))
         {
             if (!silent)
             {
-                gtWarning() << makeError()
-                            << tr("(cannot connect ports of same port type)");
+                gtWarning() << makeError
+                            << tr("(cannot connect ports of same port side)");
             }
             return false;
         }
 
         // target node should be an input port
-        assert(targetNode->node->portType(inPort->id()) == PortType::In);
+        assert(target->node->portType(inPort->id()) == PortType::In);
 
         // check if types are compatible
         auto& factory = NodeDataFactory::instance();
@@ -132,7 +159,7 @@ struct Graph::Impl
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(cannot connect ports with incompatible types: %1 vs %2")
                                    .arg(outPort->typeId, inPort->typeId);
             }
@@ -140,12 +167,12 @@ struct Graph::Impl
         }
 
         // check if input port is already connected
-        auto connected = !targetNode->iterateConnections(conId.inPort).empty();
+        auto connected = !target->iterateConnections(conId.inPort).empty();
         if (connected)
         {
             if (!silent)
             {
-                gtWarning() << makeError()
+                gtWarning() << makeError
                             << tr("(in-port is already connected)");
             }
             return false;
@@ -158,23 +185,21 @@ struct Graph::Impl
     static inline bool
     canAppendNode(Graph const& graph,
                   Node& node,
-                  MakeError const& makeError,
-                  bool silent = false)
+                  MakeError const& makeError)
     {
         // check if node is unique
-        if (!(node.nodeFlags() & NodeFlag::Unique)) return true;
+        if (!node.isDefault() &&
+            !node.nodeFlags().testFlag(NodeFlag::Unique)) return true;
 
-        auto const& nodes = graph.nodes();
         for (auto const& entry : graph.pimpl->local)
         {
-            assert(entry.node);
-            if (entry.node->modelName() == node.modelName())
+            assert(entry.node && entry.node->metaObject());
+            assert(node.metaObject());
+            if (std::strcmp(entry.node->metaObject()->className(),
+                            node.metaObject()->className()) == 0)
             {
-                if (!silent)
-                {
-                    gtWarning() << makeError()
-                                << tr("(node is unique and already exists)");
-                }
+                gtError() << makeError
+                          << tr("(node is unique and already exists)");
                 return false;
             }
         }
@@ -222,10 +247,15 @@ struct Graph::Impl
             if (policy != NodeIdPolicy::Update) return false;
 
             // generate a new one
-            auto maxId = ids.empty() ? 0 : *std::max_element(std::begin(ids), std::end(ids)) + 1;
+            size_t maxId = ids.empty() ?
+                               s_startingNodeId :
+                               std::max(
+                                   *std::max_element(
+                                       std::begin(ids),
+                                       std::end(ids)) + NodeId{1},
+                                   s_startingNodeId);
             node.setId(NodeId::fromValue(maxId));
-
-            return node.id() != invalid<NodeId>();
+            return node.id().isValid();
         }
         return true;
     }
@@ -288,8 +318,8 @@ struct Graph::Impl
             if (port == invalid<PortId>())
             {
                 gtWarning() << tr("Failed to update connections of deleted "
-                                  "port %1 with %2 of node %3!")
-                                   .arg(port).arg(toString(type)).arg(nodeId);
+                                  "port (id: '%1') (%2) of node '%3'!")
+                                   .arg(port).arg(toString(type), relativeNodePath(*node));
                 return;
             }
 
@@ -327,10 +357,10 @@ struct Graph::Impl
             PortInfo* port = node->port(portId);
             if (!port)
             {
-                gtWarning() << utils::logId(*graph)
+                gtWarning() << utils::logPath(*graph)
                             << tr("Failed to update connections of changed "
-                                  "portId %1 node %2!")
-                                   .arg(portId).arg(nodeId);
+                                  "port (id: '%1') of node '%2'!")
+                                   .arg(portId).arg(relativeNodePath(*node));
                 return;
             }
 
@@ -390,29 +420,38 @@ struct Graph::Impl
 
         void operator()(NodeId nodeId)
         {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+            gtTrace().verbose().nospace()
+                << utils::logPath(*graph)
+                << " Removing NodeId '" << nodeId << "'";
+#endif
             auto localIter = graph->pimpl->local.find(nodeId);
             if (localIter == graph->pimpl->local.end())
             {
-                gtWarning() << utils::logId(*graph)
+                gtWarning() << utils::logPath(*graph)
                             << tr("Failed to delete node") << nodeId
                             << tr("(node was not found!)");
                 return;
             }
             Node* node = localIter->node;
             assert(node);
+            graph->pimpl->defaultNodes.remove(node);
+
             auto const& nodeUuid = node->uuid();
 
             auto globalIter = graph->pimpl->global->find(nodeUuid);
             if (globalIter == graph->pimpl->global->end())
             {
-                gtWarning() << utils::logId(*graph)
+                gtWarning() << utils::logPath(*graph)
                             << tr("Failed to delete node") << nodeId
                             << tr("(node was not found in global model!)");
+                graph->pimpl->local.erase(localIter);
                 return;
             }
 
             auto* root = graph->rootGraph();
-            assert(root && root->pimpl->global.get() == graph->pimpl->global.get());
+            assert(root);
+            assert(root->pimpl->global.get() == graph->pimpl->global.get());
 
             auto change = graph->modify();
             Q_UNUSED(change);
@@ -452,12 +491,23 @@ struct Graph::Impl
         {
             assert(graph);
             assert(model);
-            assert(conId.isValid());
-            assert(conId.inNodeId != conId.outNodeId);
         }
 
         bool operator()()
         {
+#ifdef GT_INTELLI_DEBUG_NODE_EXEC
+            gtTrace().verbose().nospace()
+                << utils::logPath(*graph) << " Removing '" << conId << "'";
+#endif
+            if (!conId.isValid() || conId.inNodeId == conId.outNodeId)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete invalid connection %1")
+                           .arg(toString(conId));
+                return false;
+            }
+
             auto inConnection  = ConnectionDetail<NodeId_t>::fromConnection(conId.reversed());
             auto outConnection = ConnectionDetail<NodeId_t>::fromConnection(conId);
 
@@ -469,7 +519,7 @@ struct Graph::Impl
                 // global connection may already be deleted, but this function
                 // may still be triggered causing a false alarm
                 gtWarning().verbose()
-                    << utils::logId(*graph)
+                    << utils::logPath(*graph)
                     << tr("Failed to delete connection %1")
                            .arg(toString(conId))
                     << tr("(in-node entry %1, out-node entry %2!)")
@@ -478,17 +528,37 @@ struct Graph::Impl
                 return false;
             }
 
-            assert(targetNode->node &&
-                   get_node_id<NodeId_t>{}(targetNode->node) == conId.inNodeId);
-            assert(sourceNode->node &&
-                   get_node_id<NodeId_t>{}(sourceNode->node) == conId.outNodeId);
+            if (!targetNode->node || !sourceNode->node)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete connection %1")
+                           .arg(toString(conId))
+                    << tr("(in-node %1, out-node %2!)")
+                           .arg(targetNode->node ? "found" : "not found")
+                           .arg(sourceNode->node ? "found" : "not found");
+                return false;
+            }
+
+            if (get_node_id<NodeId_t>{}(targetNode->node) != conId.inNodeId ||
+                get_node_id<NodeId_t>{}(sourceNode->node) != conId.outNodeId)
+            {
+                gtWarning().verbose()
+                    << utils::logPath(*graph)
+                    << tr("Failed to delete connection %1")
+                           .arg(toString(conId))
+                    << tr("(%1 in-node, %2 out-node!)")
+                           .arg(targetNode->node ? "valid" : "invalid")
+                           .arg(sourceNode->node ? "valid" : "invalid");
+                return false;
+            }
 
             auto inIdx  = targetNode->predecessors.indexOf(inConnection);
             auto outIdx = sourceNode->successors.indexOf(outConnection);
 
             if (inIdx < 0 || outIdx < 0)
             {
-                gtWarning() << utils::logId(*graph)
+                gtWarning() << utils::logPath(*graph)
                             << tr("Failed to delete connection %1")
                                    .arg(toString(conId))
                             << tr("(in-connection %1, out-connection %2!)")

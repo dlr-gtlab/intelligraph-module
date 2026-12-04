@@ -6,23 +6,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+*Projects need an upgrade to be compatible with this version*
+
 ### Fixed
 - Fixed icons not being licensed under Apache 2.0.
 - Fixed memory leak in the `GraphUserVariablesDialog`.
 - Fixed the scene menu not creating nodes when using the keyboard. - #365
+- Fixed inconsistencies in the sorting of nodes in the scene menu. - #318
+- Fixed the app's selection not updating correctly when duplicating or pasting a node. - #371
+- Fixed node selection being unreliable and flickering when clicking nodes in the scene. - #371
+- Fixed issues with expanding (ungrouping) some configurations of graphs. - #371
+- __Internal__:
+  - Fixed `DynamicNode::addInPort`/`addOutPort` not creating static ports when the corresponding dynamic struct containers are disabled for a dynamic node - #371
 
 ### Changed
 - Scene menu now also filters by category. The first filtered item is default selected. - #318, 335
 - Nodes may now be registered with multiple categories - #318
 - The "Double Input" Node is now named "Number Input" - #365
-- Deprecated `NodeFactory::makeNode` in favour of `NodeFactory::tryMakeNode`, which returns `nullptr` instead of throwing if node creation fails. - #365
-- Categories in the scene menu are now ordered by configurable order priorities instead of alphabetic ordering. - #318
+- Graph's input and outports can now be managed on the Graph node itself or on the input and output providers. - #364
+- Selecting a node in the graph editor will select the node in the explorer as well. - #371
+- __Internal__:
+  - `Node::PortInfo` is now the standalone class `NodePort`. - #370
+  - Categories in the scene menu are now ordered by configurable order priorities instead of alphabetic ordering. - #318
+  - ``DynamicNode::Option` is now `DynamicNode::DynamicNodeOption`, distinguishing user-*editable* from user-*manageable* ports (`NoUserEditableInput`, `NoUserManagedInput`, `HideAddPortDialogForInputs`, ...). Previous options are deprecated. - #371
+  - `Graph` is now a `DynamicNode` whereas providers are no longer dynamic and are kept in sync by the corresponding graph node. - #371
+  - `Graph` nodes now always have input and output providers with fixed node ids. For root graphs the providers are hidden. - #371
+  - New nodes are assigned ids >= 64. Ids 0-63 are reserved for graph specific nodes such as input/output providers. - #371
+  - Each graph is now executed by its own `GraphExecutionModel`. The functions `evaluateGraph(Graph&)`, `autoEvaluateGraph(Graph&)`, `evaluateNode(NodeUuid const&)`, `isNodeEvaluated(NodeUuid const&) and similar forward to submodels. Submodels are not created automatically, may cause different behvaior in edge cases. - #371
+  - Nodes with the object flag `UserHidden` are no longer displayed in the scene (does not update dynamically). - #371
+  - The global connection model (`Graph::globalConnectionModel`) is no longer a single coherant but  multiple DAGs for each graph level. - #371
+  - Refactoring of `NodeUI`; uses new Order Priorities API of `GtObjectUI` in GTlab v2.1 - #371
 
 ### Added
 - Selected nodes can now be "cut" using the corresponding shortcut (usually `Ctrl+X`). Cut-nodes are "greyed-out", similar to how cutting works for files and folders. Once the selection is pasted, the cut-objects are deleted. - #283
 - The style of comments can be customized using a dedicated dialog that can be opened using the context menu of comments. This dialog allows changing the background color and text color, frame visibility, and text alignment. - #326
 - The Graph User Variables Dialog can now be opened on any "User Constants" (`GraphUserVariablesInputNode`) Node - #360
 - Introduced list types as a dedicated data type. All scalar data types now have a corresponding list type associated by default - #266
+- New ports and existing dynamic ports can now be edited in a dedicated dialog that sets type-id (including list types), caption, caption visibility, and the optional flag. - #363
+- __Internal__:
+  - Added `Flags` wrapper class for enums with unsigned values instead of relying exclusively on bit-wise operations. - #371
+  - Added `GraphBuilder::disconnect` methods. - #371
+  - Added `GraphUI` for graph nodes and providers. - #371
+  - Added overload to `Node::port`, accepting `PortType` and `PortIndex`. - #371
+  - Added overload to `Node::portIndex`, accepting  `PortId` and returning `PortType` and `PortIndex` of the corresponding port. - #371
+  - Added function `utils::synchronizeNewPorts` to synchronize new ports (adding, changing, removing) between a source node and an `AbstractGraphProvider` target node. - #371
+### Removed
+- __Internal__:
+  - Removed `Node::computingStarted` and `Node::computingFinished` signals. Use `Node::evaluated` instead. - #371
+
+### Deprecated
+- __Internal__:
+  - Deprecated `NodeFactory::makeNode` in favour of `NodeFactory::tryMakeNode`, which returns `nullptr` instead of throwing if node creation fails. - #365
+  - Deprecated `GraphConnectionModel::iterateNodes` and `iterateUniqueNodes`, replaced with `iterateNodeIds` and `iterateUniqueNodeIds`, same for `ConnectionData`. - #371
+  - Deprecated `NodeDataFactory::validTypeIds`, use `registeredScalarTypeIds` or `registeredListTypeIds` isntead. - #371
+
+### Known Issues
+- Grouping and ungrouping nodes may behave flaky with the changes to the GraphExecutionModel and may require manual reevaluation in edge cases. - #371
+- Evaluating nested graphs may not execute predecessor nodes correctly. - #371
 
 ## [0.15.1] - 2026-10-22
 

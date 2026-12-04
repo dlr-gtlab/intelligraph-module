@@ -288,11 +288,17 @@ InteractableGraphicsObject::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
 void
 InteractableGraphicsObject::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 {
+    if (event->button() != Qt::LeftButton)
+    {
+        return event->ignore();
+    }
+
+    event->accept();
+
     switch (m_state)
     {
-    default:
     case State::Normal:
-        return event->ignore();
+        return;
 
     case State::Resizing:
         break;
@@ -308,11 +314,12 @@ InteractableGraphicsObject::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
         }
         emit objectMoved(this);
         break;
+
+    default:
+        return;
     }
 
     m_state = State::Normal;
-
-    event->accept();
 }
 
 void

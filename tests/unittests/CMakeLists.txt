@@ -24,6 +24,7 @@ add_executable(IntelliGraphUnitTests
     test_graphbuilder.cpp
     test_graphexecmodel.cpp
     test_graphuservariables.cpp
+    test_graphutilities.cpp
     test_gui.cpp
     test_listnodes.cpp
     test_memory.cpp
@@ -32,6 +33,7 @@ add_executable(IntelliGraphUnitTests
     test_portinfo.cpp
     test_span.cpp
     test_strongtypes.cpp
+    test_utilities.cpp
 
     data/testdata.h data/testdata.cpp
 

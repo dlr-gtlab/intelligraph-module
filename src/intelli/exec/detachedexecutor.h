@@ -36,6 +36,7 @@ public:
     ~DetachedExecutor();
 
     bool evaluateNode(Node& node);
+    void ignoreResults();
 
     bool canEvaluateNode();
     void waitForFinished();

@@ -210,6 +210,22 @@ struct ConnectionId_t
         return invalid<NodeId_t>();
     }
 
+    /// Sets the node id associated with the port type
+    constexpr void setNode(PortType type, NodeId_t nodeId)
+    {
+        switch (type)
+        {
+        case PortType::In:
+            inNodeId = std::move(nodeId);
+            break;
+        case PortType::Out:
+            outNodeId = std::move(nodeId);
+            break;
+        case PortType::NoType:
+            throw GTlabException(__FUNCTION__, "invalid port type!");
+        }
+    }
+
     /// Returns the port id associated with the port type
     constexpr PortId port(PortType type) const
     {
@@ -223,6 +239,22 @@ struct ConnectionId_t
             throw GTlabException(__FUNCTION__, "invalid port type!");
         }
         return invalid<PortId>();
+    }
+
+    /// Sets the port id associated with the port type
+    constexpr void setPort(PortType type, PortId portId)
+    {
+        switch (type)
+        {
+        case PortType::In:
+            inPort = portId;
+            break;
+        case PortType::Out:
+            outPort = portId;
+            break;
+        case PortType::NoType:
+            throw GTlabException(__FUNCTION__, "invalid port type!");
+        }
     }
 
     /// Whether this connection is valid (i.e. contains only valid node

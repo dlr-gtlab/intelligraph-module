@@ -31,8 +31,34 @@ public:
 
     static void registerOnce();
 
-    Q_INVOKABLE TestDynamicWhiteListNode(QStringList inputWhiteList = {},
+    Q_INVOKABLE TestDynamicWhiteListNode(DynamicNodeOptions options = DynamicInputAndOutput,
+                                         QStringList inputWhiteList = {},
                                          QStringList outputWhiteList = {});
+
+    using intelli::DynamicNode::addStaticInPort;
+    using intelli::DynamicNode::addStaticOutPort;
+};
+
+class TestDynamicInputNode : public intelli::DynamicNode
+{
+    Q_OBJECT
+
+public:
+
+    static void registerOnce();
+
+    Q_INVOKABLE TestDynamicInputNode();
+};
+
+class TestDynamicOutputNode : public intelli::DynamicNode
+{
+    Q_OBJECT
+
+public:
+
+    static void registerOnce();
+
+    Q_INVOKABLE TestDynamicOutputNode();
 };
 
 #endif // TESTDYNAMICNODE_H

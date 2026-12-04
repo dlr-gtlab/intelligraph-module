@@ -25,6 +25,7 @@
 #include <gt_guiutilities.h>
 
 #include <QPainter>
+#include <QTimer>
 #include <QStyleOptionGraphicsItem>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsSceneMouseEvent>
@@ -151,6 +152,9 @@ NodeGraphicsObject::NodeGraphicsObject(QGraphicsScene& scene,
     connect(this, &QGraphicsObject::opacityChanged, shadow, [this, shadow](){
         shadow->setVisible(!(opacity() < 1.0));
     });
+    connect(this, &QGraphicsObject::visibleChanged, shadow, [this, shadow](){
+        shadow->setVisible(this->isVisible());
+    });
 }
 
 NodeGraphicsObject::~NodeGraphicsObject() = default;
@@ -234,7 +238,7 @@ NodeGraphicsObject::boundingRect() const
 QRectF
 NodeGraphicsObject::widgetSceneBoundingRect() const
 {
-    if (!pimpl->centralWidget || !pimpl->centralWidget) return {};
+    if (!pimpl->centralWidget) return {};
 
     return pimpl->centralWidget->sceneBoundingRect();
 }
@@ -436,7 +440,17 @@ NodeGraphicsObject::mousePressEvent(QGraphicsSceneMouseEvent* event)
 
     InteractableGraphicsObject::mousePressEvent(event);
 
-    if (!wasSelected && isSelected()) emit gtApp->objectSelected(pimpl->node);
+    if (!wasSelected && isSelected())
+    {
+        // fixes issue where the node may be unselected in the next frame due to
+        // a qApp->processEvents in properties dock causing the mouse click
+        // event being fired twice
+        QTimer::singleShot(0, pimpl->node, [this](){
+            if (!isSelected()) return;
+            emit gtApp->objectSelected(pimpl->node);
+            emit gtApp->selectionByUuidRequested(pimpl->node->uuid());
+        });
+    }
 }
 
 void
@@ -500,7 +514,6 @@ NodeGraphicsObject::hoverLeaveEvent(QGraphicsSceneHoverEvent* event)
     setToolTip({});
 }
 
-
 void
 NodeGraphicsObject::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
 {
@@ -529,10 +542,9 @@ NodeGraphicsObject::contextMenuEvent(QGraphicsSceneContextMenuEvent* event)
 bool
 NodeGraphicsObject::sceneEventFilter(QGraphicsItem* watched, QEvent* event)
 {
-    assert(watched);
-    if (watched != pimpl->centralWidget) return false;
-
     if (event->type() != QEvent::GraphicsSceneMousePress) return false;
+
+    assert(watched == pimpl->centralWidget);
 
     auto sceneEvent = static_cast<QGraphicsSceneMouseEvent*>(event);
 
@@ -542,6 +554,14 @@ NodeGraphicsObject::sceneEventFilter(QGraphicsItem* watched, QEvent* event)
         auto* scene = this->scene();
         assert(scene);
         scene->clearSelection();
+        // fixes issue where the node may be unselected in the next frame due to
+        // a qApp->processEvents in properties dock causing the mouse click
+        // event being fired twice
+        QTimer::singleShot(0, pimpl->node, [this](){
+            if (!isSelected()) return;
+            emit gtApp->objectSelected(pimpl->node);
+            emit gtApp->selectionByUuidRequested(pimpl->node->uuid());
+        });
     }
 
     setSelected(true);

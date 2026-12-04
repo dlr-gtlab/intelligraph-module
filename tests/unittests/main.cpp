@@ -38,6 +38,8 @@ main(int argc, char** argv)
     [](){
         TestDynamicNode::registerOnce();
         TestDynamicWhiteListNode::registerOnce();
+        TestDynamicInputNode::registerOnce();
+        TestDynamicOutputNode::registerOnce();
         TestNode::registerOnce();
         TestSleepyNode::registerOnce();
         TestNumberInputNode::registerOnce();
