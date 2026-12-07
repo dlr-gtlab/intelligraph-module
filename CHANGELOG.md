@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added overload to `Node::port`, accepting `PortType` and `PortIndex`. - #371
   - Added overload to `Node::portIndex`, accepting  `PortId` and returning `PortType` and `PortIndex` of the corresponding port. - #371
   - Added function `utils::synchronizeNewPorts` to synchronize new ports (adding, changing, removing) between a source node and an `AbstractGraphProvider` target node. - #371
+  - Added API to register scene actions allowing modules to operate on a selection of nodes (using `NodeUI::registerSceneAction`) - #381
+
 ### Removed
 - __Internal__:
   - Removed `Node::computingStarted` and `Node::computingFinished` signals. Use `Node::evaluated` instead. - #371

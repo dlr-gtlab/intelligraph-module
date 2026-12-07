@@ -71,6 +71,8 @@ set(PUBLIC_HEADERS
     intelli/gui/connectiongeometry.h
     intelli/gui/connectionpainter.h
     intelli/gui/icons.h
+    intelli/gui/graphsceneaction.h
+    intelli/gui/graphsceneactioncontext.h
     intelli/gui/graphscenedata.h
     intelli/gui/graphui.h
     intelli/gui/nodegeometry.h
@@ -140,6 +142,7 @@ add_gtlab_module(GTlabIntelliGraph MODULE_ID "IntelliGraph"
     intelli/gui/commentdata.h
     intelli/gui/grapheditor.h
     intelli/gui/graphscene.h
+    intelli/gui/graphsceneactioncontext_impl.h
     intelli/gui/graphscenemanager.h
     intelli/gui/graphsceneselector.h
     intelli/gui/graphstatemanager.h
@@ -259,6 +262,7 @@ add_gtlab_module(GTlabIntelliGraph MODULE_ID "IntelliGraph"
     intelli/gui/nodeuidata.cpp
     intelli/gui/grapheditor.cpp
     intelli/gui/graphscene.cpp
+    intelli/gui/graphsceneactioncontext.cpp
     intelli/gui/graphscenemanager.cpp
     intelli/gui/graphsceneselector.cpp
     intelli/gui/graphstatemanager.cpp

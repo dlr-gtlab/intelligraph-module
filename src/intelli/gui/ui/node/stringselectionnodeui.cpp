@@ -47,7 +47,7 @@ StringSelectionNodeUI::centralWidgetFactory(Node const& n) const
         QObject::connect(node, &StringSelectionNode::selectionChanged,
                          w.get(), updateSelection);
         QObject::connect(w.get(), &QComboBox::currentTextChanged,
-                         w.get(), [node](QString const& text) {
+                         node, [node](QString const& text) {
             node->setSelection(text);
         });
 

@@ -24,6 +24,7 @@
 #include <intelli/gui/nodeui.h>
 #include <intelli/gui/nodegeometry.h>
 #include <intelli/gui/graphscenedata.h>
+#include <intelli/gui/graphsceneactioncontext_impl.h>
 #include <intelli/gui/graphics/commentobject.h>
 #include <intelli/gui/graphics/connectionobject.h>
 #include <intelli/gui/graphics/nodeobject.h>
@@ -66,34 +67,9 @@ struct GraphScene::Impl
  * @return Whether the object is user deletable
  */
 static bool
-isDefaultDeletable(InteractableGraphicsObject* o)
+isDefaultDeletable(InteractableGraphicsObject const* o)
 {
     return (o->deletableFlag() == GraphicsObject::DefaultDeletable);
-}
-
-/**
- * @brief Helper method that yields whether a node is collapsed
- * @param o Object
- * @return Whether the node is collapsed
- */
-static bool
-isCollapsed(InteractableGraphicsObject* o)
-{
-    return o->isCollapsed();
-}
-
-/**
- * @brief Negates the result of a functor.
- * @param func Functor, must yield a boolean compatible value and accept the
- * pointer to a node graphics object as an argument.
- */
-template <typename Func>
-static auto
-negate(Func func)
-{
-    return [f = std::move(func)](auto* o) -> bool {
-        return !f(o);
-    };
 }
 
 /**
@@ -165,7 +141,8 @@ findItems(GraphScene& scene)
 }
 
 /**
- * @brief Find all selected items of type T
+ * @brief Find all selected items of type T. Order stays deterministic for the
+ * same selection.
  * @param scene Scene object (this)
  * @return All selected graphic items of type T
  */
@@ -173,7 +150,9 @@ template<typename T>
 static QVector<T>
 findSelectedItems(GraphScene& scene)
 {
-    return findItems<T>(scene, scene.selectedItems());
+    auto selected = findItems<T>(scene, scene.selectedItems());
+    std::sort(selected.begin(), selected.end());
+    return selected;
 }
 
 static void
@@ -362,40 +341,6 @@ makeDraftConnection(GraphScene& scene,
     // move initial end position of draft connection
     assert(draft);
     draft->setEndPoint(type, oldEndPoint);
-}
-
-/**
- * @brief Collapsed/expands the selected nodes
- * @param selected Objects that should be collapsed/expanded
- * @param doCollapse Whether the nodes should be collapsed or expanded
- */
-static void
-collapseObjects(GraphScene& scene,
-                QVector<InteractableGraphicsObject*> const& selected,
-                bool doCollapse)
-{
-    if (selected.empty()) return;
-
-    auto const& selectedNodes = findItems<NodeGraphicsObject*>(scene, selected);
-
-    QString caption = QChar{'('} +
-                      (selectedNodes.size() > 1 ?
-                           relativeNodePath(selectedNodes.front()->node()) +
-                               (selectedNodes.size() > 1 ? ", ...":"") :
-                           QString{"..."}) +
-                      QChar{')'};
-
-    auto change = gtApp->makeCommand(
-        &scene.graph(),
-        tr("Object%1 %2collapsed %3")
-            .arg(selected.size() > 1 ? "s":"", doCollapse? "":"un", caption)
-    );
-    Q_UNUSED(change);
-
-    for (InteractableGraphicsObject* o : selected)
-    {
-        o->collapse(doCollapse);
-    }
 }
 
 /**
@@ -841,6 +786,14 @@ GraphScene::deleteSelectedObjects()
 
     auto selected = selectedItems();
 
+    // remove null elements
+    selected.erase(std::remove_if(selected.begin(),
+                                  selected.end(),
+                                  [](QGraphicsItem* item){
+                                      return graphics_cast<GraphicsObject*>(item);
+                                  }),
+                   selected.end());
+
     // handle non deletable objects
     auto beginErase = eraseByFlag(selected, GraphicsObject::NotDeletable);
 
@@ -868,9 +821,10 @@ GraphScene::deleteSelectedObjects()
     // sort selected objects by delete priority (e.g. connections before nodes)
     std::sort(selected.begin(), selected.end(), [](QGraphicsItem* left,
                                                    QGraphicsItem* right){
-        auto* l = graphics_cast<GraphicsObject*>(left);
-        auto* r = graphics_cast<GraphicsObject*>(right);
-        return l && r && l->deleteOrdering() < r->deleteOrdering();
+        auto* l = static_cast<GraphicsObject*>(left);
+        auto* r = static_cast<GraphicsObject*>(right);
+        assert(graphics_cast<GraphicsObject*>(left) && graphics_cast<GraphicsObject*>(right));
+        return l->deleteOrdering() < r->deleteOrdering();
     });
 
     // perform deletion
@@ -1066,7 +1020,7 @@ GraphScene::onPortContextMenu(NodeGraphicsObject* object, PortId port)
     // call custom action
     if (auto action = actions.value(triggered))
     {
-        action(node, static_cast<PortType>(type), PortIndex::fromValue(idx));
+        action(node, type, idx);
     }
 }
 
@@ -1081,52 +1035,52 @@ GraphScene::onObjectContextMenu(InteractableGraphicsObject* object)
     object->setSelected(true);
     Impl::updateAppSelection(*this);
 
-    auto selected = Impl::findSelectedItems<InteractableGraphicsObject*>(*this);
-    assert(!selected.empty());
+    auto selection = Impl::findSelectedItems<InteractableGraphicsObject*>(*this);
+    assert(!selection.empty());
 
-    auto selectedNodes =
-        graphics_cast<NodeGraphicsObject*>(object) ?
-            Impl::findItems<NodeGraphicsObject*>(*this, selected) :
-            QVector<NodeGraphicsObject*>{};
+    GraphSceneActionContextImpl ctxImpl{this};
+    GraphSceneActionContext ctx{ctxImpl};
 
     // create menu
     QMenu menu;
 
-    bool someCollapsed = std::any_of(selected.begin(),
-                                     selected.end(),
-                                     Impl::isCollapsed);
+    QHash<QAction*, typename GraphSceneAction::ActionMethod> actions;
 
-    bool someUncollapsed = std::any_of(selected.begin(),
-                                       selected.end(),
-                                       Impl::negate(Impl::isCollapsed));
+    // Note: sceneActions may reallocate if module registers another action
+    // -> not expected so ignoring
+    for (auto const& actionData : NodeUI::sceneActions())
+    {
+        if (actionData.empty())
+        {
+            menu.addSeparator();
+            continue;
+        }
 
-    QAction* collapseAction = menu.addAction(tr("Collapse selected Objects"));
-    collapseAction->setIcon(gt::gui::icon::triangleUp());
-    collapseAction->setVisible(someUncollapsed);
+        if (actionData.visibilityMethod() &&
+            !actionData.visibilityMethod()(selection, ctx))
+        {
+            continue;
+        }
 
-    QAction* uncollapseAction = menu.addAction(tr("Uncollapse selected Objects"));
-    uncollapseAction->setIcon(gt::gui::icon::triangleDown());
-    uncollapseAction->setVisible(someCollapsed);
+        auto* action = menu.addAction(actionData.text());
+        action->setIcon(actionData.icon());
 
-    bool areNodesSelected = !selectedNodes.empty();
-    Node* selectedNode = areNodesSelected ? &selectedNodes.front()->node() : nullptr;
-    Graph* selectedGraphNode = qobject_cast<Graph*>(selectedNode);
+        if (actionData.verificationMethod() &&
+            !actionData.verificationMethod()(selection, ctx))
+        {
+            action->setEnabled(false);
+        }
 
-    bool allDeletable = std::all_of(selectedNodes.begin(),
-                                    selectedNodes.end(),
-                                    Impl::isDefaultDeletable);
-
-    QAction* ungroupAction = menu.addAction(tr("Expand Subgraph"));
-    ungroupAction->setIcon(gt::gui::icon::stretch());
-    ungroupAction->setEnabled(allDeletable);
-    ungroupAction->setVisible(selectedGraphNode && selectedNodes.size() == 1);
-
-    QAction* groupAction = menu.addAction(tr("Group selected Nodes"));
-    groupAction->setIcon(gt::gui::icon::select());
-    groupAction->setEnabled(allDeletable);
-    groupAction->setVisible(areNodesSelected);
+        actions.insert(action, actionData.method());
+    }
 
     menu.addSeparator();
+
+    auto selectedNodes = NodeUI::filterSelection<NodeGraphicsObject const*>(selection);
+    bool const allDeletable =
+        std::all_of(selectedNodes.begin(),
+                    selectedNodes.end(),
+                    Impl::isDefaultDeletable);
 
     QAction* deleteAction = menu.addAction(tr("Delete selected Objects"));
     deleteAction->setIcon(gt::gui::icon::delete_());
@@ -1134,113 +1088,42 @@ GraphScene::onObjectContextMenu(InteractableGraphicsObject* object)
     deleteAction->setShortcut(QKeySequence::Delete);
 
     // add custom object menu
-    if (selected.size() == 1)
+    if (selection.size() == 1)
     {
         deleteAction->setVisible(false);
-        selected.front()->setupContextMenu(menu);
+        selection.front()->setupContextMenu(menu);
     }
 
     QAction* triggered = menu.exec(QCursor::pos());
+    if (!triggered) return;
+
     if (triggered == deleteAction)
     {
         return deleteSelectedObjects();
     }
-    if (triggered == collapseAction ||
-        triggered == uncollapseAction)
-    {
-        bool doCollapse = (triggered == collapseAction);
-        return Impl::collapseObjects(*this, selected, doCollapse);
-    }
-    if (triggered == groupAction)
-    {
-        return groupSelection();
-    }
-    if (triggered == ungroupAction)
-    {
-        return expandSubgraph(selectedGraphNode);
-    }
-}
 
-void
-GraphScene::groupSelection()
-{
-    // get new node name
-    GtInputDialog dialog(GtInputDialog::TextInput);
-    dialog.setWindowTitle(tr("New Node Caption"));
-    dialog.setWindowIcon(gt::gui::icon::rename());
-    dialog.setLabelText(tr("Enter a new caption for the grouped nodes"));
-    dialog.setInitialTextValue(QStringLiteral("Graph"));
-    if (!dialog.exec()) return;
-
-    QString const& groupNodeName = dialog.textValue().trimmed();
-    if (groupNodeName.isEmpty())
+    // abort in case the selection changed
+    if (selection != Impl::findSelectedItems<InteractableGraphicsObject*>(*this))
     {
-        gtError() << tr("Failed to group nodes! (Invalid graph name)");
+        gtWarning() << tr("Selection changed, ignoring action!");
         return;
     }
 
-    auto selectedObjects= Impl::findSelectedItems<InteractableGraphicsObject*>(*this);
-    if (selectedObjects.empty()) return;
-
-    QVector<ObjectUuid> selection;
-
-    std::transform(selectedObjects.begin(),
-                   selectedObjects.end(),
-                   std::back_inserter(selection),
-                   [](InteractableGraphicsObject* object){
-        assert(object);
-        return object->objectUuid();
+    auto scope =
+        utils::connectScoped(this, &GraphScene::objectAdded,
+                             this, [&ctxImpl](InteractableGraphicsObject* object){
+                                 if (ctxImpl.isUpdatingSelectionEnabled) object->setSelected(true);
+                             });
+    auto updateSelection = gt::finally([this, &ctxImpl](){
+        if (ctxImpl.isUpdatingSelectionEnabled) Impl::updateAppSelection(*this);
     });
-
-    // create undo command
-    auto appCmd = gtApp->makeCommand(m_graph, tr("Create group node '%1'")
-                                                  .arg(groupNodeName));
-
-    auto restoreCmd = gt::finally([&appCmd](){
-        appCmd.finalize();
-        gtApp->undoStack()->undo();
-    });
-
-    // perform expansion
-    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
-                                      this, [](InteractableGraphicsObject* object){
-                                          object->setSelected(true);
-                                      });
     Q_UNUSED(scope);
+    Q_UNUSED(updateSelection);
 
-    // perform grouping
-    if (auto* subgraph = utils::groupObjects(graph(), groupNodeName, selection))
+    // call custom action
+    if (auto action = actions.value(triggered))
     {
-        restoreCmd.clear();
-        Impl::updateAppSelection(*this);
-    }
-}
-
-void
-GraphScene::expandSubgraph(Graph* groupNode)
-{
-    assert(groupNode);
-
-    // create undo command
-    auto appCmd = gtApp->makeCommand(m_graph, tr("Expand group node '%1'")
-                                                  .arg(groupNode->caption()));
-
-    auto restoreCmd = gt::finally([&appCmd](){
-        appCmd.finalize();
-        gtApp->undoStack()->undo();
-    });
-
-    // perform expansion
-    auto scope = utils::connectScoped(this, &GraphScene::objectAdded,
-                                      this, [](InteractableGraphicsObject* object){
-                                          object->setSelected(true);
-                                      });
-    Q_UNUSED(scope);
-
-    if (utils::expandSubgraph(std::unique_ptr<Graph>{groupNode}))
-    {
-        restoreCmd.clear();
-        Impl::updateAppSelection(*this);
+        action(selection, ctx);
     }
 }
 

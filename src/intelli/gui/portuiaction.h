@@ -21,7 +21,7 @@ namespace intelli
 {
 
 /**
- * @brief The GtIgPortUIAction class
+ * @brief The PortUIAction class
  * Holds the data for a single port action
  */
 class PortUIAction
@@ -41,27 +41,36 @@ public:
         m_text(std::move(text)), m_method(std::move(method))
     { }
 
-    bool empty() const { return m_text.isEmpty() || !m_method; }
+    /**
+     * @brief Returns whether the action is empty and should be considered as
+     * a separator
+     * @return
+     */
+    bool empty() const noexcept { return m_text.isEmpty() || !m_method; }
 
-    bool isSeparator() const { return empty(); }
+    /**
+     * @brief Returns whether the action is a separator
+     * @return
+     */
+    bool isSeparator() const noexcept { return empty(); }
 
     /* @brief text
      * @return
      */
-    QString const& text() const { return m_text; }
+    QString const& text() const noexcept { return m_text; }
 
     /**
      * @brief icon
      * @return
      */
-    QIcon const& icon() const { return m_icon; }
+    QIcon const& icon() const noexcept { return m_icon; }
 
     /**
      * @brief Action method. Must be called with a parent and target objet as
      * parameters
      * @return Action method
      */
-    ActionMethod const& method() const { return m_method; }
+    ActionMethod const& method() const noexcept { return m_method; }
 
     /**
      * @brief Verification method used to check if action should be enabled.
@@ -69,7 +78,7 @@ public:
      * parameters
      * @return Verification method
      */
-    VerificationMethod const& verificationMethod() const { return m_verification; }
+    VerificationMethod const& verificationMethod() const noexcept { return m_verification; }
 
     /**
      * @brief Visibility method used to check if action should be visible.
@@ -77,14 +86,14 @@ public:
      * parameters
      * @return Visibility method
      */
-    VisibilityMethod const& visibilityMethod() const { return m_visibility; }
+    VisibilityMethod const& visibilityMethod() const noexcept { return m_visibility; }
 
     /**
      * @brief Dedicated setter for the UI icon
      * @param icon Icon
      * @return This
      */
-    PortUIAction& setIcon(const QIcon& icon) { m_icon = icon; return *this; }
+    PortUIAction& setIcon(QIcon icon) { m_icon = std::move(icon); return *this; }
 
     /**
      * @brief Dedicated setter for the verification method.
@@ -97,6 +106,7 @@ public:
     {
         m_verification = std::move(method); return *this;
     }
+    /// overload when omitting port index and type
     PortUIAction& setVerificationMethod(ObjectVerificationMethod method)
     {
         m_verification = [m = std::move(method)](GtObject* o, PortType, PortIndex){
@@ -115,7 +125,7 @@ public:
     {
         m_visibility = std::move(method); return *this;
     }
-    /// overload for
+    /// overload when omitting port index and type
     PortUIAction& setVisibilityMethod(ObjectVisibilityMethod method)
     {
         m_visibility = [m = std::move(method)](GtObject* o, PortType, PortIndex){
