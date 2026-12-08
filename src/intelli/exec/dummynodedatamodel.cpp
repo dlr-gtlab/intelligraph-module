@@ -71,8 +71,8 @@ DummyNodeDataModel::nodeData(NodeUuid const& nodeUuid,
         gtWarning() << QObject::tr("DummyDataModel: Failed to access data of '%1' (%2), "
                                    "port %4 not found!")
                            .arg(relativeNodePath(*m_node))
-                           .arg(m_node->id())
-                           .arg(portId);
+                           .arg(m_node->id().value())
+                           .arg(portId.value());
         return {};
     }
 
@@ -138,9 +138,9 @@ DummyNodeDataModel::setNodeData(NodeUuid const& nodeUuid,
         gtWarning() << QObject::tr("DummyDataModel: Failed to set data of %1 (%2:%3), "
                                    "port %4 not found!")
                            .arg(nodeUuid)
-                           .arg(m_node->id(), 2)
+                           .arg(m_node->id().value(), 2)
                            .arg(m_node->caption())
-                           .arg(portId);
+                           .arg(portId.value());
         return false;
     }
 

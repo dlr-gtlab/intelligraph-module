@@ -319,7 +319,7 @@ struct Graph::Impl
             {
                 gtWarning() << tr("Failed to update connections of deleted "
                                   "port (id: '%1') (%2) of node '%3'!")
-                                   .arg(port).arg(toString(type), relativeNodePath(*node));
+                                   .arg(port.value()).arg(toString(type), relativeNodePath(*node));
                 return;
             }
 
@@ -360,7 +360,7 @@ struct Graph::Impl
                 gtWarning() << utils::logPath(*graph)
                             << tr("Failed to update connections of changed "
                                   "port (id: '%1') of node '%2'!")
-                                   .arg(portId).arg(relativeNodePath(*node));
+                                   .arg(portId.value()).arg(relativeNodePath(*node));
                 return;
             }
 

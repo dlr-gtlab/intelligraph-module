@@ -357,7 +357,7 @@ Node::insertPort(PortType type, NodePort port, int idx) noexcept(false)
     PortId id = pimpl->incrNextPortId(port.m_id);
     if (id == invalid<PortId>())
     {
-        gtWarning() << makeError << tr("(Port id %1 already exists)").arg(port.m_id);
+        gtWarning() << makeError << tr("(Port id %1 already exists)").arg(port.m_id.value());
         return PortId{};
     }
 

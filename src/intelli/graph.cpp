@@ -568,7 +568,7 @@ Graph::portId(NodeId nodeId, PortType type, PortIndex portIdx) const
 {
     auto const makeError = [this, nodeId](gt::log::Stream& s) -> gt::log::Stream& {
         return s << utils::logPath(*this)
-                 << tr("Failed to get port id for node %1!").arg(nodeId);
+                 << tr("Failed to get port id for node %1!").arg(nodeId.value());
     };
 
     auto* node = findNode(nodeId);
@@ -583,7 +583,7 @@ Graph::portId(NodeId nodeId, PortType type, PortIndex portIdx) const
     {
         gtWarning() << makeError
                     << tr("(port idx %1 of type %2 out of bounds)")
-                           .arg(portIdx).arg(toString(type));
+                           .arg(portIdx.value()).arg(toString(type));
         return invalid<PortId>();
     }
 
@@ -616,10 +616,10 @@ Graph::connectionId(NodeId outNodeId, PortIndex outPortIdx, NodeId inNodeId, Por
                  << tr("Failed to create connection id!");
     };
     auto const nodeNotFound = [](NodeId id){
-        return tr("(node '%1' not found)").arg(id);
+        return tr("(node '%1' not found)").arg(id.value());
     };
     auto const portOutOfBounds = [](NodeId id, PortIndex idx){
-        return tr("(port %1 of node %2 is out of bounds)").arg(idx, id);
+        return tr("(port %1 of node %2 is out of bounds)").arg(idx.value()).arg(id.value());
     };
 
     auto* outNode = findNode(outNodeId);
@@ -685,7 +685,7 @@ Graph::connectionUuid(ConnectionId conId) const
                  << tr("Failed to convert connection id (%1)!").arg(toString(conId));
     };
     auto const nodeNotFound = [](NodeId id){
-        return tr("(node %1 not found)").arg(id);
+        return tr("(node %1 not found)").arg(id.value());
     };
 
     auto* outNode = findNode(conId.outNodeId);
@@ -749,7 +749,7 @@ Graph::appendNode(Node* node, NodeIdPolicy policy)
 #ifdef GT_INTELLI_DEBUG_NODE_EXEC
     gtInfo().verbose()
         << utils::logPath(*this)
-        << tr("Appending node (%1):").arg(node->id())
+        << tr("Appending node (%1):").arg(node->id().value())
         << node->objectName() << gt::brackets(node->uuid());
 #endif
 
@@ -1597,7 +1597,7 @@ bool isAcyclicHelper(Graph const& graph,
         if (!tmp)
         {
             gtError() << QObject::tr("Failed to check if graph '%1' is acyclic, node %2 not found!")
-                             .arg(graph.objectName(), conId.inNodeId);
+                             .arg(graph.objectName(), QString::number(conId.inNodeId.value()));
             return false;
         }
         if (!isAcyclicHelper(graph, *tmp, visited, pending))
@@ -1643,7 +1643,15 @@ template<typename NodeId_t>
 inline QString
 printableCaption(Node const* node, NodeId_t id)
 {
-    QString idStr = QStringLiteral("%1").arg(id);
+    QString idStr;
+    if constexpr (std::is_same_v<NodeId_t, NodeId>)
+    {
+        idStr = QString::number(id.value());
+    }
+    else
+    {
+        idStr = id;
+    }
     idStr.remove('{');
     idStr.remove('}');
     idStr.remove('-');

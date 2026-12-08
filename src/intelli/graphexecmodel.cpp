@@ -63,7 +63,7 @@ GraphExecutionModel::GraphExecutionModel(Graph& graph) :
                 << utils::logPath(this->graph())
                 << tr("node '%1' (%2) evaluated!")
                        .arg(relativeNodePath(*node))
-                       .arg(node->id());
+                       .arg(node->id().value());
         }
     }, Qt::DirectConnection);
 
@@ -77,7 +77,7 @@ GraphExecutionModel::GraphExecutionModel(Graph& graph) :
                 << utils::logPath(this->graph())
                 << tr("node '%1' (%2) failed to evaluate!")
                        .arg(relativeNodePath(*node))
-                       .arg(node->id());
+                       .arg(node->id().value());
         }
     }, Qt::DirectConnection);
 #endif
@@ -607,7 +607,7 @@ GraphExecutionModel::nodeData(Graph const& graph,
         INTELLI_LOG_WARN(*this)
             << getNodeDataError(graph)
             << tr("node %1 not found!")
-                    .arg(nodeId);
+                    .arg(nodeId.value());
         return {};
     }
 
@@ -690,7 +690,7 @@ GraphExecutionModel::setNodeData(Graph const& graph,
         INTELLI_LOG_WARN(*this)
             << setNodeDataError(graph)
             << tr("node %1 not found!")
-                   .arg(nodeId);
+                   .arg(nodeId.value());
         return false;
     }
 
@@ -861,7 +861,7 @@ GraphExecutionModel::onNodeEvaluated(NodeUuid const& nodeUuid)
     INTELLI_LOG_SCOPE(*this)
         << tr("node '%1' (%2) evaluated!")
                .arg(relativeNodePath(*node))
-               .arg(node->id());
+               .arg(node->id().value());
 
     // update counter for running child nodes
     auto* graph = Graph::accessGraph(*node);
@@ -879,7 +879,7 @@ GraphExecutionModel::onNodeEvaluated(NodeUuid const& nodeUuid)
             INTELLI_LOG(*this)
                 << tr("failed to reevaluate node '%1' (%2)!")
                        .arg(relativeNodePath(*node))
-                       .arg(node->id());
+                       .arg(node->id().value());
 
             emit nodeEvaluationFailed(nodeUuid, QPrivateSignal());
 
@@ -1028,7 +1028,7 @@ GraphExecutionModel::onNodeDeleted(Graph* graph, NodeId nodeId)
     INTELLI_LOG(*this)
         << tr("Node deleted - updated execution model! ('%1' (%2))")
                .arg(relativeNodePath(*item.node))
-               .arg(nodeId);
+               .arg(nodeId.value());
 
     assert(exec::nodeDataInterface(*item.node) == this);
     exec::setNodeDataInterface(*item.node, nullptr);
@@ -1068,8 +1068,8 @@ GraphExecutionModel::onNodePortInserted(NodeId nodeId, PortType type, PortIndex 
     INTELLI_LOG(*this)
         << tr("Port inserted: updated execution model! ('%1' (%2), port %4)")
                .arg(relativeNodePath(*item.node))
-               .arg(item.node->id())
-               .arg(portId);
+               .arg(item.node->id().value())
+               .arg(portId.value());
 
     item.entry->ports(type).push_back({portId});
 }
@@ -1092,8 +1092,8 @@ GraphExecutionModel::onNodePortAboutToBeDeleted(NodeId nodeId, PortType type, Po
     INTELLI_LOG(*this)
         << tr("Port deleted: updated execution model! ('%1' (%2), port %4)")
                .arg(relativeNodePath(*item.node))
-               .arg(item.node->id())
-               .arg(item.portEntry->portId);
+               .arg(item.node->id().value())
+               .arg(item.portEntry->portId.value());
 
     item.entry->ports(type).erase(item.portEntry);
 }
@@ -1252,7 +1252,7 @@ intelli::debug(GraphExecutionModel const& model)
                 text +=
                     QString{"  "}.repeated(indent + 1) +
                     QStringLiteral("Port: %1 (%3) - %2 - %4\n")
-                        .arg(port.portId)
+                        .arg(port.portId.value())
                         .arg(toString(port.data.ptr),
                              toString(node->portType(port.portId)),
                              toString(port.data.state));
