@@ -30,7 +30,7 @@ BinaryDisplayNode::BinaryDisplayNode() :
         PortIndex idx{0};
         for (auto& port : getPorts(PortType::In))
         {
-            port.setCaption(QStringLiteral("in_%1").arg(idx));
+            port.setCaption(QStringLiteral("in_%1").arg(idx.value()));
             idx++;
         }
         emit nodeChanged();

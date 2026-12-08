@@ -70,6 +70,6 @@ Connection::updateObjectName()
         *this, !connectionId().isValid() ?
                    QStringLiteral("NodeConnection[N/A]") :
                    QStringLiteral("NodeConnection[%1:%2/%3:%4]")
-                       .arg(m_outNodeId).arg(m_outPort)
-                       .arg(m_inNodeId).arg(m_inPort));
+                       .arg(outNodeId().value()).arg(outPort().value())
+                       .arg(inNodeId().value()).arg(inPort().value()));
 }

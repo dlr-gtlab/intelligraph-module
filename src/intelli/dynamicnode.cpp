@@ -323,7 +323,7 @@ DynamicNode::onPortDeleted(PortType type, PortIndex idx)
     if (portId == invalid<PortId>())
     {
         gtWarning() << tr("Removing dynamic port failed! (Port '%1' not found, type: %2)")
-                           .arg(portId).arg(toString(type));
+                           .arg(portId.value()).arg(toString(type));
         return;
     }
 
@@ -412,7 +412,7 @@ DynamicNode::onPortEntryAdded(int idx)
     if (ok && port(portId))
     {
         gtWarning() << makeError()
-                    << tr("(Port '%1' was already added)").arg(portId);
+                    << tr("(Port '%1' was already added)").arg(portId.value());
         return;
     }
 

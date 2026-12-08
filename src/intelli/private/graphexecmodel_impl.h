@@ -303,11 +303,21 @@ struct GraphExecutionModel::Impl
     {
         if (!node)
         {
-            if (makeError) gtError()
-                    << makeError(graph)
-                    << QObject::tr("node %1:%2 not found!")
-                           .arg(relativeNodePath(graph))
-                           .arg(nodeIdent);
+            if (makeError)
+            {
+                QString ident;
+                if constexpr (std::is_same_v<NodeIdent, NodeId>)
+                {
+                    ident = QString::number(nodeIdent.value());
+                }
+                else
+                {
+                    ident = nodeIdent;
+                }
+                gtError() << makeError(graph)
+                          << QObject::tr("node %1:%2 not found!")
+                                 .arg(relativeNodePath(graph), ident);
+            }
             return {};
         }
 
@@ -318,7 +328,7 @@ struct GraphExecutionModel::Impl
                     << makeError(graph)
                     << QObject::tr("entry for node '%1' (%2) not found!")
                            .arg(relativeNodePath(*node))
-                           .arg(node->id());
+                           .arg(node->id().value());
             return {};
         }
 
@@ -379,8 +389,8 @@ struct GraphExecutionModel::Impl
                     << makeError(model.graph())
                     << tr("port entry for node '%1' (%2), port %3 not found!")
                            .arg(relativeNodePath(*item.node))
-                           .arg(item.node->id())
-                           .arg(portId);
+                           .arg(item.node->id().value())
+                           .arg(portId.value());
             return {};
         }
         PortType type = item.node->portType(portId);
@@ -404,9 +414,9 @@ struct GraphExecutionModel::Impl
                     << makeError(model.graph())
                     << tr("port entry for node '%1' (%2), port %3 %4 not found!")
                            .arg(relativeNodePath(*item.node))
-                           .arg(item.node->id())
+                           .arg(item.node->id().value())
                            .arg(toString(type))
-                           .arg(portIdx);
+                           .arg(portIdx.value());
             return {};
         }
         return findPortData(model, item, portId, makeError);
@@ -573,8 +583,8 @@ struct GraphExecutionModel::Impl
         INTELLI_LOG(model)
             << tr("invalidating node '%1' (%2), port %4...")
                    .arg(relativeNodePath(*item.node))
-                   .arg(item.node->id())
-                   .arg(portId);
+                   .arg(item.node->id().value())
+                   .arg(portId.value());
 
         item->data.state = PortDataState::Outdated;
 
@@ -617,7 +627,7 @@ struct GraphExecutionModel::Impl
         INTELLI_LOG_SCOPE(model)
             << tr("invalidating node '%1' (%2)...")
                    .arg(relativeNodePath(*item.node))
-                   .arg(item.node->id());
+                   .arg(item.node->id().value());
 
         item->state = NodeEvalState::Outdated;
 
@@ -758,7 +768,7 @@ struct GraphExecutionModel::Impl
         INTELLI_LOG_SCOPE(model)
             << tr("setting node data '%1' for node '%2' at port '%3'...")
                    .arg(toString(data.ptr), relativeNodePath(*item.node))
-                   .arg(portId);
+                   .arg(portId.value());
 
         item->data = std::move(data);
 

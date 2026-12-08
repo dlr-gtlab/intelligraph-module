@@ -403,7 +403,7 @@ GenericCalculatorExecNode::eval()
          QVariant value = getVariant(nodeData(portId), *prop, *calc);
 
          gtTrace() << tr("Input port %1: setting property '%2' =")
-                          .arg(portId)
+                          .arg(portId.value())
                           .arg(prop->ident()) << value;
 
          prop->setValueFromVariant(value);
@@ -439,7 +439,7 @@ GenericCalculatorExecNode::eval()
                                nullptr;
 
         gtTrace() << tr("Output port %1: setting data from property '%2'")
-                         .arg(portId)
+                         .arg(portId.value())
                          .arg(prop->ident()) << data;
 
         setNodeData(portId, std::move(data));

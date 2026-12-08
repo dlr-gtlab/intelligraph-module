@@ -96,7 +96,7 @@ ToListNode::eval()
         if (!data)
         {
             gtError() << utils::logPath(*this)
-                      << tr("Data at input port %1 is null!").arg(port.id());
+                      << tr("Data at input port %1 is null!").arg(port.id().value());
             return evalFailed();
         }
         outputData->append(std::move(data));

@@ -411,7 +411,7 @@ replace_port_ids_in_connections(QDomElement& graph,
                      << QStringLiteral(" ").repeated(indent)
                      << QObject::tr("Updating connection '%1' for node '%2'")
                             .arg(connection.attribute(gt::xml::S_NAME_TAG))
-                            .arg(nodeId);
+                            .arg(nodeId.value());
 
             replace_value_of_property(connection, "inPort", QString::number(newPortId));
             // hacky way to avoid updating the same connection twice. Name is regenerated once loaded
@@ -425,7 +425,7 @@ replace_port_ids_in_connections(QDomElement& graph,
                      << QStringLiteral(" ").repeated(indent)
                      << QObject::tr("Updating connection '%1' for node '%2'")
                             .arg(connection.attribute(gt::xml::S_NAME_TAG))
-                            .arg(nodeId);
+                            .arg(nodeId.value());
 
             replace_value_of_property(connection, "outPort", QString::number(newPortId));
             // hacky way to avoid updating the same connection twice. Name is regenerated once loaded
@@ -501,7 +501,7 @@ replace_node_ids_in_connections(QDomElement& graph,
                      << QStringLiteral(" ").repeated(indent)
                      << QObject::tr("Updating the input node id in connection '%1' to '%2'")
                             .arg(connection.attribute(gt::xml::S_NAME_TAG))
-                            .arg(newNodeId);
+                            .arg(newNodeId.value());
 
             replace_value_of_property(connection, "inNodeId", QString::number(newNodeId));
         }
@@ -511,7 +511,7 @@ replace_node_ids_in_connections(QDomElement& graph,
                      << QStringLiteral(" ").repeated(indent)
                      << QObject::tr("Updating the output node id connection '%1' to '%2'")
                             .arg(connection.attribute(gt::xml::S_NAME_TAG))
-                            .arg(newNodeId);
+                            .arg(newNodeId.value());
 
             replace_value_of_property(connection, "outNodeId", QString::number(newNodeId));
         }
@@ -775,7 +775,7 @@ update_provider_ports_for_0_12_0(QDomElement& root,
         gtInfo() << gt::log::nospace
                  << QStringLiteral(" ").repeated(indent)
                  << QObject::tr("Updating dynamic ports for '%1' (Node: %2)")
-                        .arg(className).arg(nodeId);
+                        .arg(className).arg(nodeId.value());
 
         // iterate over all dynamic ports
         auto containers = get_child_property_containers(provider);
@@ -798,8 +798,8 @@ update_provider_ports_for_0_12_0(QDomElement& root,
                 gtInfo() << gt::log::nospace
                          << QStringLiteral(" ").repeated(indent)
                          << QObject::tr("Updating portId from '%1' to '%2'")
-                                .arg(oldPortId)
-                                .arg(newPortId);
+                                .arg(oldPortId.value())
+                                .arg(newPortId.value());
 
                 // update port id
                 port.setAttribute("name", newPortId);

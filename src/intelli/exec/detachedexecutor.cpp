@@ -245,7 +245,7 @@ DetachedExecutor::onResultReady(int result)
         << utils::logScope<DetachedExecutor>()
         << tr("collecting data from node '%1' (%2)...")
                .arg(relativeNodePath(*m_node))
-               .arg(m_node->id());
+               .arg(m_node->id().value());
 #endif
 
     ReturnValue const& returnValue = m_watcher.resultAt(result);

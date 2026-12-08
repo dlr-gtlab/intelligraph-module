@@ -565,7 +565,7 @@ struct PortDataComparator
             if (!target) return true;
 
             gtError() << QObject::tr("model.nodeData(%1:%2).ptr == NULL")
-                             .arg(uuid).arg(portId);
+                             .arg(uuid).arg(portId.value());
             return false;
         }
 
@@ -573,14 +573,14 @@ struct PortDataComparator
         if (!value.has_value())
         {
             gtError() << QObject::tr("model.nodeData(%1:%4).ptr: %2 != %3 (types do not match)")
-                             .arg(uuid, toString(data), toString(QVariant::fromValue(target))).arg(portId);
+                             .arg(uuid, toString(data), toString(QVariant::fromValue(target))).arg(portId.value());
             return false;
         }
 
         if (!ValueComparator<T>()(value.value(), target))
         {
             gtError() << QObject::tr("model.nodeData(%1:%4).ptr: %2 != %3")
-                             .arg(uuid).arg(value.value()).arg(target).arg(portId);
+                             .arg(uuid).arg(value.value()).arg(target).arg(portId.value());
             return false;
         }
 
@@ -597,7 +597,7 @@ struct PortDataComparator<std::nullptr_t>
         if (data)
         {
             gtError() << QObject::tr("model.nodeData(%1:%3).ptr: %2 != NULL")
-                             .arg(uuid, toString(data)).arg(portId);
+                             .arg(uuid, toString(data)).arg(portId.value());
             return false;
         }
         return true;
@@ -634,7 +634,7 @@ inline bool comparePortData(Graph const& graph,
         {
             gtError() << QObject::tr("model.nodeData(%1:%4).state: %2 != %3")
                              .arg(uuid, toString(data.state), toString(targetState))
-                             .arg(portId);
+                             .arg(portId.value());
             success = false;
         }
 
