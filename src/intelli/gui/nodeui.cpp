@@ -22,6 +22,7 @@
 #include "intelli/gui/nodeuidata.h"
 #include "intelli/gui/nodegeometry.h"
 #include "intelli/gui/nodepainter.h"
+#include "intelli/gui/guidata.h"
 #include "intelli/gui/graphics/nodeobject.h"
 #include "intelli/gui/widgets/graphuservariablesdialog.h"
 #include "intelli/gui/widgets/porteditdialog.h"
@@ -969,7 +970,9 @@ NodeUI::collapseGraphicsItem(bool doCollapse)
             firstNode ? relativeNodePath(firstNode->node()) +
                             (selection.size() > 1 ? ", ...":"") : QString{"..."};
 
-        auto change = gtApp->makeCommand(&ctx.graph(),
+        LocalStateContainer* states = GuiData::accessLocalStates(ctx.graph());
+        assert(states);
+        auto change = gtApp->makeCommand(states,
                                          QObject::tr("Object%1 %2collapsed (%3)")
                                              .arg(selection.size() > 1 ? "s" : "",
                                                   doCollapse ? "" : "un",
