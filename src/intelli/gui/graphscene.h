@@ -189,21 +189,6 @@ private:
     /// Currently active command when moving objects
     GtCommand m_objectMoveCmd = {};
 
-    /**
-     * @brief Groups the selected objects by moving them into a subgraph.
-     * Instantiates ingoing and outgoing connections. Nodes and internal
-     * connections are preserved.
-     */
-    void groupSelection();
-
-    /**
-     * @brief Expands the selected subgraph. Its nodes and internal
-     * connections are preserved (except for the input/outputproviders).
-     * Instantiates ingoing and outgoing connections.
-     * @param groupNode Subgraph that should be expanded
-     */
-    void expandSubgraph(Graph* groupNode);
-
 private slots:
 
     /// called while an object is being moved by the user, inititates a move

@@ -40,13 +40,13 @@ GraphUI::GraphUI(Options options) :
     addSingleAction(tr("Clear Graph"), clearGraphNode)
         .setIcon(gt::gui::icon::clear())
         .setVisibilityMethod(toGraph)
-        SET_ORDER_PRIORITY(OrderPriority::CustomAction);
+        SET_ORDER_PRIORITY(NodeOrderPriority::CustomAction);
 
     addSingleAction(tr("Duplicate Graph"), duplicateGraph)
         .setIcon(gt::gui::icon::duplicate())
         .setVisibilityMethod(toGraph)
         .setShortCut(gtApp->getShortCutSequence("clone"))
-        SET_ORDER_PRIORITY(OrderPriority::CustomAction);
+        SET_ORDER_PRIORITY(NodeOrderPriority::CustomAction);
 
     /** PROVIDER PORT ACTIONS **/
 
@@ -55,12 +55,12 @@ GraphUI::GraphUI(Options options) :
         addSingleAction(tr("Add In Port"), addOutputProviderPort)
             .setIcon(gt::gui::icon::add())
             .setVisibilityMethod(toOutputProvider)
-            SET_ORDER_PRIORITY(OrderPriority::PortAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::PortAction);
 
         addSingleAction(tr("Add Out Port"), addInputProviderPort)
             .setIcon(gt::gui::icon::add())
             .setVisibilityMethod(toInputProvider)
-            SET_ORDER_PRIORITY(OrderPriority::PortAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::PortAction);
     }
     if (!(options & NoProviderPortActions))
     {

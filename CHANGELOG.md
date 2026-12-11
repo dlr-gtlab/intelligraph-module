@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the app's selection not updating correctly when duplicating or pasting a node. - #371
 - Fixed node selection being unreliable and flickering when clicking nodes in the scene. - #371
 - Fixed issues with expanding (ungrouping) some configurations of graphs. - #371
-- __Internal__:
+- __API__:
   - Fixed `DynamicNode::addInPort`/`addOutPort` not creating static ports when the corresponding dynamic struct containers are disabled for a dynamic node - #371
 
 ### Changed
@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The "Double Input" Node is now named "Number Input" - #365
 - Graph's input and outports can now be managed on the Graph node itself or on the input and output providers. - #364
 - Selecting a node in the graph editor will select the node in the explorer as well. - #371
-- __Internal__:
+- __API__:
   - `Node::PortInfo` is now the standalone class `NodePort`. - #370
   - Categories in the scene menu are now ordered by configurable order priorities instead of alphabetic ordering. - #318
   - ``DynamicNode::Option` is now `DynamicNode::DynamicNodeOption`, distinguishing user-*editable* from user-*manageable* ports (`NoUserEditableInput`, `NoUserManagedInput`, `HideAddPortDialogForInputs`, ...). Previous options are deprecated. - #371
@@ -43,19 +43,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Graph User Variables Dialog can now be opened on any "User Constants" (`GraphUserVariablesInputNode`) Node - #360
 - Introduced list types as a dedicated data type. All scalar data types now have a corresponding list type associated by default - #266
 - New ports and existing dynamic ports can now be edited in a dedicated dialog that sets type-id (including list types), caption, caption visibility, and the optional flag. - #363
-- __Internal__:
+- __API__:
   - Added `Flags` wrapper class for enums with unsigned values instead of relying exclusively on bit-wise operations. - #371
   - Added `GraphBuilder::disconnect` methods. - #371
   - Added `GraphUI` for graph nodes and providers. - #371
   - Added overload to `Node::port`, accepting `PortType` and `PortIndex`. - #371
   - Added overload to `Node::portIndex`, accepting  `PortId` and returning `PortType` and `PortIndex` of the corresponding port. - #371
   - Added function `utils::synchronizeNewPorts` to synchronize new ports (adding, changing, removing) between a source node and an `AbstractGraphProvider` target node. - #371
+  - Added API to register scene actions allowing modules to operate on a selection of nodes (using `NodeUI::registerSceneAction`) - #381
+
 ### Removed
-- __Internal__:
+- __API__:
   - Removed `Node::computingStarted` and `Node::computingFinished` signals. Use `Node::evaluated` instead. - #371
 
 ### Deprecated
-- __Internal__:
+- __API__:
   - Deprecated `NodeFactory::makeNode` in favour of `NodeFactory::tryMakeNode`, which returns `nullptr` instead of throwing if node creation fails. - #365
   - Deprecated `GraphConnectionModel::iterateNodes` and `iterateUniqueNodes`, replaced with `iterateNodeIds` and `iterateUniqueNodeIds`, same for `ConnectionData`. - #371
   - Deprecated `NodeDataFactory::validTypeIds`, use `registeredScalarTypeIds` or `registeredListTypeIds` isntead. - #371

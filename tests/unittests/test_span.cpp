@@ -242,3 +242,24 @@ TEST(Span, pass_to_function)
     EXPECT_EQ(sum(qv), 9);
     EXPECT_EQ(sum(sa), 63);
 }
+
+TEST(Span, strings)
+{
+    char carray[] = "carray";
+
+    intelli::Span<char> span1{carray};
+    intelli::View<char> view1{"test-string!"};
+    intelli::View<char> view2{carray};
+
+    EXPECT_EQ(span1.size(), 7);
+    EXPECT_EQ(view1.size(), 13);
+    EXPECT_EQ(view2.size(), 7);
+
+    auto b1 = QByteArray::fromRawData(span1.data(), span1.size());
+    auto b2 = QByteArray::fromRawData(view1.data(), view1.size());
+    auto b3 = QByteArray::fromRawData(view2.data(), view2.size());
+
+    EXPECT_EQ(b1.size(), 7);
+    EXPECT_EQ(b2.size(), 13);
+    EXPECT_EQ(b3.size(), 7);
+}

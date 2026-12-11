@@ -172,7 +172,6 @@ public:
 
         NodeGraphicsObject* m_object = nullptr;
         /// List of highlighted ports
-        /// (used preallocated array as a preliminary optimization)
         QVector<PortId> m_compatiblePorts;
         /// Whether ports should be highlighted
         bool m_isActive = false;

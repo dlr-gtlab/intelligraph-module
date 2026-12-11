@@ -12,7 +12,7 @@
 #include "intelli/dynamicnode.h"
 #include "intelli/node.h"
 #include "intelli/graph.h"
-#include "intelli/graphdatamodel.h"
+#include "intelli/graphutilities.h"
 #include "intelli/graphexecmodel.h"
 
 #include "intelli/node/dummy.h"
@@ -22,6 +22,7 @@
 #include "intelli/gui/nodeuidata.h"
 #include "intelli/gui/nodegeometry.h"
 #include "intelli/gui/nodepainter.h"
+#include "intelli/gui/guidata.h"
 #include "intelli/gui/graphics/nodeobject.h"
 #include "intelli/gui/widgets/graphuservariablesdialog.h"
 #include "intelli/gui/widgets/porteditdialog.h"
@@ -41,7 +42,6 @@
 #include <QMessageBox>
 #include <QFileInfo>
 #include <QFile>
-
 #if GT_VERSION >= GT_VERSION_CHECK(2, 1, 0)
 #define ORDER_PRIORITY(X) (X)
  #define SET_ORDER_PRIORITY(X) .setOrderPriority(X)
@@ -54,6 +54,9 @@ using namespace intelli;
 
 using DeleteAction = std::pair<NodeUI::CustomDeleteFunctor,
                                NodeUI::EnableCustomDeleteFunctor>;
+
+namespace
+{
 
 // allows to use variadic arguments
 auto const canEditInputPorts = [](GtObject* obj, auto ...){
@@ -87,22 +90,30 @@ toConstDummyNode(Node const* obj) { return qobject_cast<DummyNode const*>(obj); 
 GraphUserVariablesInputNode*
 toUserVariablesNode(GtObject* obj) { return qobject_cast<GraphUserVariablesInputNode*>(obj); }
 
-NodeUI::ActionChainOperator const isDummyNode{toDummyNode};
+bool
+isCollapsed(InteractableGraphicsObject const* o) { return o->isCollapsed(); }
 
-NodeUI::ActionChainOperator const NodeUI::isNode{NodeUI::toNode};
+/// List of actions handling selections of multiple objects
+QVector<GraphSceneAction> s_sceneActions{};
 
-NodeUI::ActionChainOperator const NodeUI::isGraph{NodeUI::toGraph};
+} // namespace
 
-NodeUI::ActionChainOperator const NodeUI::isRootGraph{
+NodeUI::NodeActionChainOperator const NodeUI::isDummyNode{toDummyNode};
+
+NodeUI::NodeActionChainOperator const NodeUI::isNode{NodeUI::toNode};
+
+NodeUI::NodeActionChainOperator const NodeUI::isGraph{NodeUI::toGraph};
+
+NodeUI::NodeActionChainOperator const NodeUI::isRootGraph{
     [](GtObject const* obj){
         Graph const* graph = toConstGraph(obj);
         return graph && graph->rootGraph() == graph;
     }
 };
 
-NodeUI::ActionChainOperator const NodeUI::isDynamicNode{NodeUI::toDynamicNode};
+NodeUI::NodeActionChainOperator const NodeUI::isDynamicNode{NodeUI::toDynamicNode};
 
-NodeUI::ActionChainOperator const NodeUI::isNodeActive{
+NodeUI::NodeActionChainOperator const NodeUI::isNodeActive{
     [](GtObject* obj){
         Node* node = static_cast<Node*>(obj);
         return node && node->isActive();
@@ -132,12 +143,70 @@ NodeUI::PortActionChainOperator const NodeUI::isDynamicPort{
     }
 };
 
+NodeUI::SceneActionChainOperator const NodeUI::someCollapsed{
+    [](View<InteractableGraphicsObject const*> selection,
+       GraphSceneActionContext const& ctx) {
+        bool const someCollapsed =
+            std::any_of(selection.begin(),
+                        selection.end(),
+                        isCollapsed);
+        return someCollapsed;
+    }
+};
+
+NodeUI::SceneActionChainOperator const NodeUI::someUncollapsed{
+    [](View<InteractableGraphicsObject const*> selection,
+       GraphSceneActionContext const& ctx) {
+        bool const someUncollapsed =
+            !std::all_of(selection.begin(),
+                         selection.end(),
+                         isCollapsed);
+        return someUncollapsed;
+    }
+};
+
+NodeUI::SceneActionChainOperator const NodeUI::canDeleteSelection{
+    [](View<InteractableGraphicsObject const*> selection,
+       GraphSceneActionContext const& ctx) {
+        auto nodesView = NodeUI::filterSelection<NodeGraphicsObject const*>(selection);
+
+        bool allDeletable =
+            std::all_of(nodesView.begin(),
+                        nodesView.end(),
+                        [](InteractableGraphicsObject const* o) {
+                            return (o->deletableFlag() == GraphicsObject::DefaultDeletable);
+                        });
+        return allDeletable;
+    }
+};
+
+NodeUI::SceneActionChainOperator const NodeUI::canGroupSelection{
+    [](View<InteractableGraphicsObject const*> selection,
+       GraphSceneActionContext const& ctx) {
+        auto nodesView = NodeUI::filterSelection<NodeGraphicsObject const*>(selection);
+
+        bool const hasNodes = !nodesView.empty();
+        return hasNodes;
+    }
+};
+
+NodeUI::SceneActionChainOperator const NodeUI::canExpandSelection{
+    [](View<InteractableGraphicsObject const*> selection,
+       GraphSceneActionContext const& ctx) {
+        auto nodesView = NodeUI::filterSelection<NodeGraphicsObject const*>(selection);
+
+        bool const isGraphNode = (nodesView.size() == 1 && toConstGraph(&(*nodesView.begin())->node()));
+        return selection.size() == 1 && isGraphNode;
+    }
+};
+
 struct NodeUI::Impl
 {
     /// List of custom port actions
-    QList<PortUIAction> portActions;
+    QVector<PortUIAction> portActions;
 
-    QList<DeleteAction> deleteActions;
+    /// List of custom delete actions
+    QVector<DeleteAction> deleteActions;
 };
 
 NodeUI::NodeUI(Options options) :
@@ -165,48 +234,48 @@ NodeUI::NodeUI(Options options) :
             addSeparator(ORDER_PRIORITY(gt::gui::OrderPriority::AfterRenameAction));
         }
 
-        addSeparator(ORDER_PRIORITY(OrderPriority::BeforeEvaluationActions));
+        addSeparator(ORDER_PRIORITY(NodeOrderPriority::BeforeEvaluationActions));
 
         addSingleAction(tr("Execute once"), executeNode)
             .setIcon(gt::gui::icon::processRun())
             .setShortCut(gtApp->getShortCutSequence(QStringLiteral("runProcess"), category))
             .setVisibilityMethod(isNode && !isRootGraph && !isDummyNode)
-            SET_ORDER_PRIORITY(OrderPriority::EvaluationAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::EvaluationAction);
 
         addSingleAction(tr("Set Inactive"), setActive<false>)
             .setIcon(gt::gui::icon::sleep())
             .setShortCut(gtApp->getShortCutSequence(QStringLiteral("skipProcess"), category))
             .setVisibilityMethod(isNodeActive && !isRootGraph && !isDummyNode)
-            SET_ORDER_PRIORITY(OrderPriority::EvaluationAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::EvaluationAction);
 
         addSingleAction(tr("Set Active"), setActive<true>)
             .setIcon(gt::gui::icon::sleepOff())
             .setShortCut(gtApp->getShortCutSequence(QStringLiteral("unskipProcess"), category))
             .setVisibilityMethod(!isNodeActive && !isRootGraph && !isDummyNode)
-            SET_ORDER_PRIORITY(OrderPriority::EvaluationAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::EvaluationAction);
 
-        addSeparator(ORDER_PRIORITY(OrderPriority::AfterEvaluationActions));
+        addSeparator(ORDER_PRIORITY(NodeOrderPriority::AfterEvaluationActions));
 
         addSingleAction(tr("Edit User Variables..."), editUserVariables)
             .setIcon(gt::gui::icon::variable())
             .setVisibilityMethod(isRootGraph || toUserVariablesNode)
-            SET_ORDER_PRIORITY(OrderPriority::CustomAction);
+            SET_ORDER_PRIORITY(NodeOrderPriority::CustomAction);
 
-        addSeparator(ORDER_PRIORITY(OrderPriority::AfterCustomActions));
+        addSeparator(ORDER_PRIORITY(NodeOrderPriority::AfterCustomActions));
 
         if (!options.testFlag(NoDynamicPortActions))
         {
             addSingleAction(tr("Add In Port"), addDynamicInPort)
                 .setIcon(gt::gui::icon::add())
                 .setVisibilityMethod(isDynamicNode && canManageInputPorts)
-                SET_ORDER_PRIORITY(OrderPriority::PortAction);
+                SET_ORDER_PRIORITY(NodeOrderPriority::PortAction);
 
             addSingleAction(tr("Add Out Port"), addDynamicOutPort)
                 .setIcon(gt::gui::icon::add())
                 .setVisibilityMethod(isDynamicNode && canManageOutputPorts)
-                SET_ORDER_PRIORITY(OrderPriority::PortAction);
+                SET_ORDER_PRIORITY(NodeOrderPriority::PortAction);
 
-            addSeparator(ORDER_PRIORITY(OrderPriority::AfterPortActions));
+            addSeparator(ORDER_PRIORITY(NodeOrderPriority::AfterPortActions));
         }
     }
 
@@ -417,13 +486,15 @@ NodeUI::convertToGraphicsWidget(std::unique_ptr<QWidget> widget, NodeGraphicsObj
 QStringList
 NodeUI::openWith(GtObject* obj)
 {
-    return {};
+    return QStringList{};
 }
 
 PortUIAction&
-NodeUI::addPortAction(QString const& actionText, PortActionFunction actionMethod)
+NodeUI::addPortAction(QString actionText,
+                      PortUIAction::ActionMethod actionMethod)
 {
-    pimpl->portActions.append(PortUIAction(actionText, std::move(actionMethod)));
+    pimpl->portActions.append(PortUIAction{std::move(actionText),
+                                           std::move(actionMethod)});
     return pimpl->portActions.back();
 }
 
@@ -543,25 +614,12 @@ NodeUI::executeNode(GtObject* obj)
     auto* graph = toGraph(node->parentObject());
     if (!graph) return;
 
-#if 0
-    auto* executor = graph->findDirectChild<GraphExecutor*>();
-    if (!executor) return;
-
-    auto* dataModel = graph->findDirectChild<GraphDataModel*>();
-    if (!dataModel) return;
-
-    dataModel->invalidateNode(node->uuid());
-
-    auto future = executor->evaluateNode(node->id());
-    Q_UNUSED(future)
-#else
     auto model = GraphExecutionModel::accessExecModel(*graph);
     if (!model) return;
 
     auto const& nodeUuid = node->uuid();
     model->invalidateNode(nodeUuid);
     model->evaluateNode(nodeUuid).detach();
-#endif
 }
 
 namespace
@@ -790,8 +848,227 @@ NodeUI::setActive(GtObject* obj, bool state)
     node->setActive(state);
 }
 
-QList<PortUIAction> const&
-intelli::NodeUI::portActions() const
+View<PortUIAction>
+intelli::NodeUI::portActions() const noexcept
 {
     return pimpl->portActions;
+}
+
+void
+intelli::NodeUI::initBuiltInSceneActions() noexcept // accepting std::terminate
+{
+    // initializes builtin actions once
+    static bool initialized = false;
+
+    if (initialized) return;
+    initialized = true;
+
+    registerSceneAction(
+        "intelli.uncollapse",
+        QObject::tr("Uncollapse selected Objects"),
+        collapseGraphicsItem(false))
+        .setIcon(gt::gui::icon::triangleDown())
+        .setVisibilityMethod(someCollapsed);
+
+    registerSceneAction(
+        "intelli.collapse",
+        QObject::tr("Collapse selected Objects"),
+        collapseGraphicsItem(true))
+        .setIcon(gt::gui::icon::triangleUp())
+        .setVisibilityMethod(someUncollapsed);
+
+    registerSceneAction(
+        "intelli.groupSelection",
+        QObject::tr("Group selected Nodes"),
+        groupSelection)
+        .setIcon(gt::gui::icon::select())
+        .setVerificationMethod(canDeleteSelection)
+        .setVisibilityMethod(canGroupSelection);
+
+    registerSceneAction(
+        "intelli.expandSelection",
+        QObject::tr("Expand Subgraph"),
+        expandSelection)
+        .setIcon(gt::gui::icon::stretch())
+        .setVerificationMethod(canDeleteSelection)
+        .setVisibilityMethod(canExpandSelection);
+}
+
+View<GraphSceneAction>
+intelli::NodeUI::sceneActions() noexcept
+{
+    initBuiltInSceneActions();
+    return s_sceneActions;
+}
+
+GraphSceneAction const*
+intelli::NodeUI::sceneAction(QByteArray const& id) noexcept
+{
+    initBuiltInSceneActions();
+
+    auto iter = std::find_if(s_sceneActions.begin(),
+                             s_sceneActions.end(),
+                             [&id](GraphSceneAction const& m){
+                                 return m.id() == id;
+                             });
+
+    return (iter != s_sceneActions.end()) ? &*iter : nullptr;
+}
+
+GraphSceneActionRef
+intelli::NodeUI::registerSceneAction(QByteArray id,
+                                     QString text,
+                                     GraphSceneAction::ActionMethod method)
+{
+    initBuiltInSceneActions();
+
+    if (id.isEmpty())
+    {
+        gtError() << QObject::tr("Failed to register scene action with invalid id for '%1'")
+                         .arg(gt::squoted(text));
+        return GraphSceneActionRef{};
+    }
+
+    if (sceneAction(id))
+    {
+        if (gtApp && gtApp->devMode())
+        {
+            gtWarning().verbose()
+                << QObject::tr("Scene action '%1' is already registered, ignoring!")
+                       .arg(QString{id});
+        }
+        return GraphSceneActionRef{};
+    }
+
+    s_sceneActions.push_back(GraphSceneAction{
+        std::move(id),
+        std::move(text),
+        std::move(method)
+    });
+    GraphSceneAction& action = s_sceneActions.back();
+    return GraphSceneActionRef{&action};
+}
+
+void
+intelli::NodeUI::registerSceneActionSeparator(QByteArray id)
+{
+    registerSceneAction(std::move(id), QString{}, GraphSceneAction::ActionMethod{});
+}
+
+GraphSceneAction::ActionMethod
+NodeUI::collapseGraphicsItem(bool doCollapse)
+{
+    return [doCollapse](View<InteractableGraphicsObject*> selection,
+                        GraphSceneActionContext& ctx){
+        if (selection.empty()) return;
+
+        auto nodesView = NodeUI::filterSelection<NodeGraphicsObject*>(selection);
+
+        NodeGraphicsObject const* firstNode = !nodesView.empty() ? *nodesView.begin() : nullptr;
+
+        QString const caption =
+            firstNode ? relativeNodePath(firstNode->node()) +
+                            (selection.size() > 1 ? ", ...":"") : QString{"..."};
+
+        LocalStateContainer* states = GuiData::accessLocalStates(ctx.graph());
+        assert(states);
+        auto change = gtApp->makeCommand(states,
+                                         QObject::tr("Object%1 %2collapsed (%3)")
+                                             .arg(selection.size() > 1 ? "s" : "",
+                                                  doCollapse ? "" : "un",
+                                                  caption));
+        Q_UNUSED(change);
+
+        for (InteractableGraphicsObject* o : selection)
+        {
+            o->collapse(doCollapse);
+        }
+    };
+}
+
+void
+NodeUI::groupSelection(View<InteractableGraphicsObject*> selection,
+                       GraphSceneActionContext& ctx)
+{
+    if (filterSelection<NodeGraphicsObject const*>(selection).empty()) return;
+
+    assert(canGroupSelection(selection, ctx));
+
+    QVector<ObjectUuid> selectedObjects;
+
+    std::transform(selection.begin(),
+                   selection.end(),
+                   std::back_inserter(selectedObjects),
+                   [](InteractableGraphicsObject* object){
+                       assert(object);
+                       return object->objectUuid();
+                   });
+
+    selection = {};
+
+    // get new node name
+    GtInputDialog dialog(GtInputDialog::TextInput);
+    dialog.setWindowTitle(QObject::tr("New Node Caption"));
+    dialog.setWindowIcon(gt::gui::icon::rename());
+    dialog.setLabelText(QObject::tr("Enter a new caption for the grouped nodes"));
+    dialog.setInitialTextValue(QStringLiteral("Graph"));
+    if (!dialog.exec()) return;
+
+    QString const& groupNodeName = dialog.textValue().trimmed();
+    if (groupNodeName.isEmpty())
+    {
+        gtError() << QObject::tr("Failed to group nodes! (Invalid graph name)");
+        return;
+    }
+
+    // create undo command
+    auto appCmd = gtApp->makeCommand(&ctx.graph(),
+                                     QObject::tr("Create group node '%1'")
+                                         .arg(groupNodeName));
+
+    auto restoreCmd = gt::finally([&appCmd](){
+        appCmd.finalize();
+        gtApp->undoStack()->undo();
+    });
+
+    // perform grouping
+    ctx.selectNewObject();
+    if (auto* subgraph = utils::groupObjects(ctx.graph(), groupNodeName, selectedObjects))
+    {
+        restoreCmd.clear();
+    }
+}
+
+void
+NodeUI::expandSelection(View<InteractableGraphicsObject*> selection,
+                        GraphSceneActionContext& ctx)
+{
+    if (selection.size() != 1) return;
+
+    auto selectedNodes = filterSelection<NodeGraphicsObject*>(selection);
+    if (selectedNodes.empty()) return;
+
+    Graph* groupNode = toGraph(&(*selectedNodes.begin())->node());
+    if (!groupNode) return;
+
+    assert(canExpandSelection(selection, ctx));
+
+    selection = {};
+    selectedNodes = {};
+
+    // create undo command
+    auto appCmd = gtApp->makeCommand(&ctx.graph(),
+                                     QObject::tr("Expand group node '%1'")
+                                         .arg(groupNode->caption()));
+
+    auto restoreCmd = gt::finally([&appCmd](){
+        appCmd.finalize();
+        gtApp->undoStack()->undo();
+    });
+
+    ctx.selectNewObject();
+    if (utils::expandSubgraph(std::unique_ptr<Graph>{groupNode}))
+    {
+        restoreCmd.clear();
+    }
 }

@@ -11,6 +11,8 @@
 #define GT_INTELLI_NODEUI_H
 
 #include <intelli/gui/portuiaction.h>
+#include <intelli/gui/graphsceneaction.h>
+#include <intelli/proxyiterator.h>
 #include <intelli/exports.h>
 #include <intelli/flags.h>
 
@@ -37,8 +39,12 @@ class GT_INTELLI_EXPORT NodeUI : public GtObjectUI
 
 public:
 
-    class ActionChainOperator;
-    class PortActionChainOperator;
+    template <typename... Args>
+    class BaseActionChainOperator;
+    using NodeActionChainOperator  = BaseActionChainOperator<GtObject*>;
+    using PortActionChainOperator  = BaseActionChainOperator<Node*, PortType, PortIndex>;
+    using SceneActionChainOperator = BaseActionChainOperator<View<InteractableGraphicsObject const*>,
+                                                             GraphSceneActionContext const&>;
 
     /// pointer type for widget factory
     using QGraphicsWidgetPtr = std::unique_ptr<QGraphicsWidget>;
@@ -49,7 +55,8 @@ public:
         std::function<std::unique_ptr<QGraphicsWidget> (Node& source, NodeGraphicsObject& object)>;
 
     /// forward action method for port action
-    using PortActionFunction = typename PortUIAction::ActionMethod;
+    using PortActionFunction [[deprecated("Alias deprecated in 0.16.0")]]
+        = typename PortUIAction::ActionMethod;
 
     /// custom deleter signature
     using CustomDeleteFunctor = std::function<bool (Node*)>;
@@ -57,12 +64,16 @@ public:
     using EnableCustomDeleteFunctor = std::function<bool (Node const*)>;
 
     /// enum denoting the order priorities for the default node actions.
-    struct OrderPriority
+    /// Only relevant for GTlab version 2.1.
+    struct NodeOrderPriority
     {
         enum Value : int
         {
+            /// Denotes 'execute once', 'set active', 'set inactive', etc. actions
             EvaluationAction = 0,
+            /// Denotes node sepcific actions
             CustomAction = 5,
+            /// Denotes actions modifying ports
             PortAction = 10,
 
             BeforeEvaluationActions = EvaluationAction - 1,
@@ -186,15 +197,41 @@ public:
 
     /**
      * @brief Returns the list of all port actions registered
-     * @return
+     * @return Port actions
      */
-    QList<PortUIAction> const& portActions() const;
+    View<PortUIAction> portActions() const noexcept;
+
+    /**
+     * @brief Returns a view on the registered scene actions. Registering a new
+     * scene action will cause this view to invalidate.
+     * @note Must be called from main thread only.
+     * @return Scene actions
+     */
+    static View<GraphSceneAction> sceneActions() noexcept;
+
+    /**
+     * @brief Returns the scene action registered with the given `id`.
+     * @note Must be called from main thread only.
+     * @param id Id of the scene action
+     * @return Scene action belonging to ID `id`. Null if not found.
+     */
+    static GraphSceneAction const* sceneAction(const QByteArray& id) noexcept;
 
     /**
      * @brief Opens the Edit-User-Variables-Dialog for the root graph `obj`.
      * @param obj Object must be root graph.
      */
     static void editUserVariables(GtObject* obj);
+
+    /// Helper proxy to view graphics items of a particular type
+    template<typename T, typename Iter_t>
+    struct GraphicsObjectProxy;
+
+    /// creates a leightweight view to iterate of objects of `T`
+    template<typename T, typename = std::enable_if_t<!std::is_const<std::remove_pointer_t<T>>::value>>
+    static auto filterSelection(View<InteractableGraphicsObject*> selection);
+    template<typename T, typename = std::enable_if_t<std::is_const<std::remove_pointer_t<T>>::value>>
+    static auto filterSelection(View<InteractableGraphicsObject const*> selection);
 
 protected:
 
@@ -227,17 +264,18 @@ protected:
     static DynamicNode const* toConstDynamicNode(GtObject const* obj);
 
     /// chain operator to check if object is a node
-    static ActionChainOperator const isNode;
+    static NodeActionChainOperator const isNode;
     /// chain operator to check if object is a graph
-    static ActionChainOperator const isGraph;
+    static NodeActionChainOperator const isGraph;
     /// chain operator to check if object is a root graph
-    static ActionChainOperator const isRootGraph;
+    static NodeActionChainOperator const isRootGraph;
     /// chain operator to check if object is a dynamic node
-    static ActionChainOperator const isDynamicNode;
+    static NodeActionChainOperator const isDynamicNode;
     /// chain operator to check if node is active
-    static ActionChainOperator const isNodeActive;
+    static NodeActionChainOperator const isNodeActive;
+    /// chain operator that check if a node is of a specific type
     template <typename T>
-    static ActionChainOperator isDerivedOf();
+    static NodeActionChainOperator isDerivedOf();
 
     /** NODE ACTIONS **/
 
@@ -263,8 +301,8 @@ protected:
      * @param actionMethod Method to execute
      * @return Reference to port action
      */
-    PortUIAction& addPortAction(QString const& actionText,
-                                PortActionFunction actionMethod);
+    PortUIAction& addPortAction(QString actionText,
+                                PortUIAction::ActionMethod actionMethod);
 
     /**
      * @brief Adds a separator for the port context menu
@@ -305,7 +343,7 @@ protected:
     static PortActionChainOperator const isOutputPort;
     static PortActionChainOperator const isDynamicPort;
 
-    /** DDELETERS **/
+    /** DELETERS **/
 
     /**
      * @brief Allows to register a dedicated delete action that will be called
@@ -327,6 +365,49 @@ protected:
      */
     void addCustomDeleteAction(CustomDeleteFunctor deleteFunctor,
                                EnableCustomDeleteFunctor isDeletable);
+
+    /** SCENE ACTION REGISTRY **/
+
+    /**
+     * @brief Registers a scene action, allowing to operate on a selection
+     * of nodes and other scene items. Invalidates the view of
+     * `sceneActions` and the returned pointer of `sceneAction`.
+     *
+     * @note Must be called from main thread only.
+     * @param id Id of the action. Must not be empty. The `id` is used to
+     * identify a scene action so its registered once only.
+     * @param text Action's text
+     * @param method Action's method
+     * @return Scene action. Check if action is null to assert if registration
+     * failed.
+     */
+    static GraphSceneActionRef registerSceneAction(
+        QByteArray id, QString text, GraphSceneAction::ActionMethod method);
+
+    /**
+     * @brief Add separator to scene action. Invalidates the view of
+     * `sceneActions` and the returned pointer of `sceneAction`.
+     * @param id Id of the separator. Must not be empty
+     */
+    static void registerSceneActionSeparator(QByteArray id);
+
+    /// collapses/uncollapses all selected graphic items
+    static GraphSceneAction::ActionMethod collapseGraphicsItem(bool doCollapse);
+
+    /// groups the selected graphic items
+    static void groupSelection(View<InteractableGraphicsObject*> selection,
+                               GraphSceneActionContext& ctx);
+
+    /// expands the selected graphic items
+    static void expandSelection(View<InteractableGraphicsObject*> selection,
+                                GraphSceneActionContext& ctx);
+
+    /// Checks whether any selected object is collapsed
+    static SceneActionChainOperator const someCollapsed;
+    /// Checks whether any selected object is uncollapsed
+    static SceneActionChainOperator const someUncollapsed;
+    /// Checks all selected objects can be deleted
+    static SceneActionChainOperator const canDeleteSelection;
 
 private:
 
@@ -355,17 +436,24 @@ private:
      * @param state New active state
      */
     static void setActive(GtObject* obj, bool state);
+
+    static void initBuiltInSceneActions() noexcept;
+
+    static NodeActionChainOperator const isDummyNode;
+    static SceneActionChainOperator const canGroupSelection;
+    static SceneActionChainOperator const canExpandSelection;
 };
 
-class NodeUI::ActionChainOperator
+template <typename ...Args>
+class NodeUI::BaseActionChainOperator
 {
-    using NodeActionVerifyMethod = std::function<bool(GtObject*)>;
+    using NodeActionVerifyMethod = std::function<bool(Args...)>;
 
     NodeActionVerifyMethod f;
 
 public:
 
-    ActionChainOperator(NodeActionVerifyMethod m) : f(std::move(m)) {}
+    BaseActionChainOperator(NodeActionVerifyMethod m) : f(std::move(m)) {}
 
     inline NodeActionVerifyMethod& get() & { return f; }
     inline NodeActionVerifyMethod&& get() && { return std::move(f); }
@@ -373,96 +461,42 @@ public:
 
     /// AND operator
     template <typename Functor>
-    inline ActionChainOperator operator&&(Functor fOther) const
+    inline BaseActionChainOperator operator&&(Functor fOther) const
     {
         return {
-            [a = f, b = std::move(fOther)](GtObject* obj){
-                return a(obj) && b(obj);
+            [a = f, b = std::move(fOther)](Args... args){
+                return a(args...) && b(args...);
             }
         };
     }
     /// OR operator
     template <typename Functor>
-    inline ActionChainOperator operator||(Functor fOther) const
+    inline BaseActionChainOperator operator||(Functor fOther) const
     {
         return {
-            [a = f, b = std::move(fOther)](GtObject* obj){
-                return a(obj) || b(obj);
+            [a = f, b = std::move(fOther)](Args... args){
+                return a(args...) || b(args...);
             }
         };
     }
     /// NOT operator
-    inline ActionChainOperator operator!() const
+    inline BaseActionChainOperator operator!() const
     {
         return {
-            [a = f](GtObject* obj){
-                return !a(obj);
+            [a = f](Args... args){
+                return !a(args...);
             }
         };
     }
     /// call operator
-    inline bool operator()(GtObject* obj) const { return f(obj); }
+    inline bool operator()(Args... args) const { return f(args...); }
     /// cast operator
     inline operator NodeActionVerifyMethod() const& { return f; }
     inline operator NodeActionVerifyMethod&&() && { return std::move(f); }
 };
 
-class NodeUI::PortActionChainOperator
-{
-    using PortActionVerifyMethod = std::function<bool(Node*, PortType, PortIndex)>;
-
-    PortActionVerifyMethod f;
-
-public:
-
-    PortActionChainOperator(PortActionVerifyMethod m) : f(std::move(m)) {}
-
-    inline PortActionVerifyMethod& get() & { return f; }
-    inline PortActionVerifyMethod&& get() && { return std::move(f); }
-    inline PortActionVerifyMethod const& get() const& { return f; }
-
-    /// AND operator
-    template <typename Functor>
-    inline PortActionChainOperator operator&&(Functor fOther) const
-    {
-        return {
-                [a = f, b = std::move(fOther)](Node* obj, PortType type, PortIndex idx){
-                return a(obj, type, idx) && b(obj, type, idx);
-            }
-        };
-    }
-    /// OR operator
-    template <typename Functor>
-    inline PortActionChainOperator operator||(Functor fOther) const
-    {
-        return {
-                [a = f, b = std::move(fOther)](Node* obj, PortType type, PortIndex idx){
-                return a(obj, type, idx) || b(obj, type, idx);
-            }
-        };
-    }
-    /// NOT operator
-    inline PortActionChainOperator operator!() const
-    {
-        return {
-                [a = f](Node* obj, PortType type, PortIndex idx){
-                return !a(obj, type, idx);
-            }
-        };
-    }
-    /// call operator
-    inline bool operator()(Node* obj, PortType type, PortIndex idx) const
-    {
-        return f(obj, type, idx);
-    }
-
-    /// cast operator
-    inline operator PortActionVerifyMethod() const& { return f; }
-    inline operator PortActionVerifyMethod&&() && { return std::move(f); }
-};
-
 template<typename T>
-NodeUI::ActionChainOperator
+NodeUI::NodeActionChainOperator
 NodeUI::isDerivedOf()
 {
     return {
@@ -470,6 +504,58 @@ NodeUI::isDerivedOf()
             return qobject_cast<T>(object);
         }
     };
+}
+
+template<typename T, typename Iter_t>
+struct NodeUI::GraphicsObjectProxy
+{
+    using Iter = Iter_t const*;
+    Iter end{};
+
+    using value_type = T;
+    using reference  = value_type;
+    using pointer    = value_type;
+
+    /// find first entry
+    void init(Iter& i)
+    {
+        if (end && i != end && !graphics_cast<T>(*i))
+        {
+            advance(i);
+        }
+    }
+
+    /// Return item as target type
+    reference get(Iter& i)
+    {
+        return static_cast<T>(*i);
+    }
+
+    /// Advance iterator by finding next entry of type T
+    void advance(Iter& i)
+    {
+        while (i != end)
+        {
+            ++i;
+            if (i != end && graphics_cast<T>(*i)) break;
+        }
+    }
+};
+
+template<typename T, typename>
+auto
+NodeUI::filterSelection(View<InteractableGraphicsObject*> selection)
+{
+    return makeProxy(selection,
+                     GraphicsObjectProxy<T, InteractableGraphicsObject*>{selection.end()});
+}
+
+template<typename T, typename>
+auto
+NodeUI::filterSelection(View<InteractableGraphicsObject const*> selection)
+{
+    return makeProxy(selection,
+                     GraphicsObjectProxy<T, InteractableGraphicsObject const*>{selection.end()});
 }
 
 } // namespace intelli
